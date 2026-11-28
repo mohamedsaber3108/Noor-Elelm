@@ -11,6 +11,7 @@ type Data = { settings: S[]; modules: M[] };
 const L: Record<string, string> = {
   'feature.game_enabled': 'اللعبة مفعّلة',
   'feature.corrections_enabled': 'استقبال بلاغات التصحيح مفعّل',
+  'admin.ai_enabled': 'المساعد الذكي للإدارة مفعّل (أدوات القراءة فقط)',
   'site.pricing_note_ar': 'نص صفحة الأسعار (عربي)',
   'site.pricing_note_en': 'نص صفحة الأسعار (إنجليزي)',
   'site.registration_note_ar': 'إشعار إغلاق التسجيل (عربي)',
