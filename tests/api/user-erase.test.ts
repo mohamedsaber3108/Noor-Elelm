@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PUT as usersPut } from "@/app/api/admin/users/route";
 import { DELETE as accountDelete } from "@/app/api/account/route";
 import { EVIL, PASSWORD, STEP_UP, call, count, db, seedUser, signIn } from "../helpers";
+import { env } from "cloudflare:workers";
+import { ERASE_TABLES, eraseUser } from "@/lib/erase-user";
 
 const put = (body: unknown, o = {}) => usersPut(call("PUT", "/api/admin/users", body, o));
 const erase = (id: string, confirmEmail: string, extra: object = STEP_UP, o = {}) => put({ id, erase: true, confirmEmail, ...extra }, o);
@@ -91,5 +93,36 @@ describe("self-delete still uses the shared erase (N-18c)", () => {
     expect(r.status).toBe(200);
     expect(await exists(u.id)).toBe(false);
     expect(await count("SELECT COUNT(*) AS n FROM audit_events WHERE action='ACCOUNT_DELETED' AND target_id=? AND actor_id='system'", u.id)).toBe(1);
+  });
+});
+
+describe("erase follow-ups (PR #24 review)", () => {
+  it("empties every erase table for the user and removes rate-limit rows keyed by the exact id or email", async () => {
+    const a = await signIn("admin");
+    const t = await seedUser("learner", "rl@example.test");
+    const other = await seedUser("learner", "xrl@example.test");
+    const later = Date.now() + 100000;
+    for (const k of [`login:1.2.3.4:rl@example.test`, `pwreset:email:rl@example.test`, `stepupfail:${t.id}`, `login:1.2.3.4:xrl@example.test`, `del:${other.id}`]) {
+      await db().prepare("INSERT INTO rate_limits(key,count,reset_at) VALUES(?,1,?)").bind(k, later).run();
+    }
+    expect((await erase(t.id, t.email)).status).toBe(200);
+    for (const table of ERASE_TABLES) expect(await count(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id=?`, t.id)).toBe(0);
+    const left = (await db().prepare("SELECT key FROM rate_limits ORDER BY key").all<{ key: string }>()).results.map((r) => r.key);
+    // The acting admin keeps their own step-up counter row; only the erased user and exact matches go.
+    expect(left).toEqual([`del:${other.id}`, "login:1.2.3.4:xrl@example.test", `stepupfail:${a.id}`].sort());
+  });
+  it("self-delete with no audit row deletes nothing (503)", async () => {
+    const u = await signIn("learner");
+    await blockAudit();
+    const r = await accountDelete(call("DELETE", "/api/account", { password: PASSWORD }) as never);
+    expect(r.status).toBe(503);
+    expect(await exists(u.id)).toBe(true);
+  });
+  it("the in-batch guard stops an admin erase if the account is an admin by then, and nothing is deleted", async () => {
+    await signIn("admin");
+    const a2 = await seedUser("admin");
+    const D = env.DB as unknown as D1Database;
+    await expect(eraseUser(D, a2.id, { actorId: "x", actorRole: "admin", source: "test", notAdmin: true })).rejects.toThrow(/integer overflow/i);
+    expect(await exists(a2.id)).toBe(true);
   });
 });

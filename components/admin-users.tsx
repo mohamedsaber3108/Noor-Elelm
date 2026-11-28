@@ -61,7 +61,8 @@ export function AdminUsers() {
   function open(p: Pending) { setPending(p); setPw(''); setWhy(''); setMsg(''); setFormErr(''); setTypedEmail(''); }
   function closeForm(p: Pending) {
     setPending(null); setPw(''); setWhy(''); setFormErr('');
-    requestAnimationFrame(() => (p.kind === 'role' ? selects.current[p.id] : suspendButtons.current[p.id])?.focus());
+    // After an erase the row is gone, so focus goes to the search box.
+    requestAnimationFrame(() => (p.kind === 'role' ? selects.current[p.id] : suspendButtons.current[p.id] ?? document.querySelector<HTMLInputElement>('.admin-search input'))?.focus());
   }
 
   async function confirm(e: React.FormEvent) {
@@ -104,8 +105,8 @@ export function AdminUsers() {
       <h2 id="stepup-title">{formTitle[pending.kind]}</h2>
       <p><bdi>{pending.name}</bdi>{pending.kind === 'role' && <>: <strong>{roleNames[pending.role ?? ''] || pending.role}</strong></>}</p>
       {pending.kind === 'suspend' && <p>سيُنهى كل دخول لهذا الحساب، ولن يستطيع تسجيل الدخول حتى يُعاد تفعيل الحساب.</p>}
-      {pending.kind === 'erase' && <><p>سيُحذف الحساب وكل بيانات التعلّم نهائيًا، ولا يمكن التراجع. اكتب بريد المستخدم للتأكيد.</p><label>بريد المستخدم<input type="email" dir="ltr" required maxLength={320} autoComplete="off" value={typedEmail} onChange={e => setTypedEmail(e.target.value)} /></label></>}
-      <label>كلمة المرور الخاصة بك<input type="password" autoComplete="current-password" required maxLength={200} value={pw} onChange={e => setPw(e.target.value)} aria-describedby="stepup-error" autoFocus /></label>
+      {pending.kind === 'erase' && <><p className="error-note">سيُحذف الحساب وكل بيانات التعلّم نهائيًا، ولا يمكن التراجع. اكتب بريد المستخدم للتأكيد.</p><label>بريد المستخدم<input type="email" dir="ltr" required maxLength={320} autoComplete="off" value={typedEmail} onChange={e => setTypedEmail(e.target.value)} autoFocus /></label></>}
+      <label>كلمة المرور الخاصة بك<input type="password" autoComplete="current-password" required maxLength={200} value={pw} onChange={e => setPw(e.target.value)} aria-describedby="stepup-error" autoFocus={pending.kind !== 'erase'} /></label>
       <p id="stepup-error" role="alert" className={formErr ? 'error-note' : undefined}>{formErr}</p>
       <label>السبب (١٠ إلى ٣٠٠ حرف)<textarea required minLength={10} maxLength={300} rows={3} value={why} onChange={e => setWhy(e.target.value)} aria-describedby="stepup-count" /></label>
       <small id="stepup-count">{why.trim().length.toLocaleString('ar-EG')} / ٣٠٠</small>
