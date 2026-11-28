@@ -31,7 +31,7 @@ function KpiCard({ k }: { k: Kpi }) {
     <dl>
       <dt>التعريف</dt><dd>{k.definition}</dd>
       <dt>الفترة</dt><dd>{k.available ? k.periods.map(p => p.label).join('، ') : 'غير متاحة'}</dd>
-      <dt>آخر تحديث</dt><dd>{when(k.updatedAt)}</dd>
+      <dt>وقت تنفيذ الاستعلام</dt><dd>{when(k.updatedAt)}</dd>
       <dt>المصدر</dt><dd>{k.source}</dd>
     </dl>
   </section>;
@@ -59,9 +59,9 @@ export function AdminKpis() {
     {state === 'loading' && <AdminState kind="loading" />}
     {state === 'error' && <AdminState kind="error" onRetry={load} />}
     {state === 'ok' && data && <>
-      <p>آخر تحديث للصفحة: {when(data.updatedAt)}</p>
+      <p>وقت تنفيذ الاستعلام: {when(data.updatedAt)}</p>
       <AdminStatsTable caption="مؤشرات المتعلمين" rows={data.kpis.flatMap((k): [string, number | string | null][] =>
-        k.available ? k.periods.map((p): [string, string | null] => [k.label + ' - ' + p.label, p.value === null ? null : show(k, p.value)]) : [[k.label, 'غير متاح']])} />
+        k.available ? k.periods.map((p): [string, string | null] => [k.label + ' - ' + p.label, p.value === null ? (p.note ?? null) : show(k, p.value)]) : [[k.label, 'غير متاح']])} />
       {data.kpis.map(k => <KpiCard key={k.id} k={k} />)}
     </>}
   </AdminShell></main>;

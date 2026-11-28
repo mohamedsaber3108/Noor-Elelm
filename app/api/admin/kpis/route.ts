@@ -22,7 +22,8 @@ export async function GET(req?: Request) {
   if (!db) return err("DATABASE_UNAVAILABLE", 503);
   try {
     return NextResponse.json(await computeLearnerKpis(db), { headers: NO_STORE });
-  } catch {
+  } catch (e) {
+    console.error("admin kpis query failed", e); // full error stays in the server log; the response has no detail
     return err("KPI_QUERY_FAILED", 500);
   }
 }

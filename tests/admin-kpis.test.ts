@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { env } from "cloudflare:workers";
 import { GET } from "@/app/api/admin/kpis/route";
 import { ADMIN_NAV } from "@/lib/admin-shell";
 import { isKnownRoute } from "@/lib/routes";
 import type { Kpi, KpiReport } from "@/lib/learner-kpis";
-import { call, db, seedUser, signIn, signInUnverified } from "./helpers";
+import { call, db, seedUser, setEnv, signIn, signInUnverified } from "./helpers";
 
 const get = () => GET(call("GET", "/api/admin/kpis"));
 const OLD = "2020-01-01 00:00:00";
@@ -64,6 +65,94 @@ describe("counts equal seeded rows", () => {
     const before = val(kpi(await (await get()).json() as KpiReport, "activeLearners"), 7) as number;
     await attempt(admin.id, 1);
     expect(val(kpi(await (await get()).json() as KpiReport, "activeLearners"), 7)).toBe(before);
+  });
+});
+
+const suspend = (id: string) => db().prepare("UPDATE users SET suspended_at=datetime('now') WHERE id=?").bind(id).run();
+const TEN_DAYS_AGO = () => new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 19).replace("T", " ");
+
+describe("period windows, suspended users and staff rows", () => {
+  it("a row 10 days old is in the 30 day window and not in the 7 day window", async () => {
+    await signIn("admin");
+    const a = await seedUser("learner");
+    const t = TEN_DAYS_AGO();
+    await attempt(a.id, 1, t); await coin(a.id, 4, t); await lesson(a.id, "l10", t);
+    const j = await (await get()).json() as KpiReport;
+    for (const id of ["activeLearners", "coins", "completion"]) {
+      expect(val(kpi(j, id), 7), id).toBe(0);
+      expect(val(kpi(j, id), 30), id).toBe(id === "coins" ? 4 : 1);
+    }
+    expect(val(kpi(j, "quizAccuracy"), 7)).toBeNull();
+    expect(val(kpi(j, "quizAccuracy"), 30)).toBe(100);
+  });
+  it("a suspended learner is left out of every KPI", async () => {
+    await signIn("admin");
+    const a = await seedUser("learner");
+    await attempt(a.id, 1); await coin(a.id, 9); await lesson(a.id, "ls1");
+    await suspend(a.id);
+    const j = await (await get()).json() as KpiReport;
+    expect(val(kpi(j, "activeLearners"), 7)).toBe(0);
+    expect(val(kpi(j, "quizAccuracy"), 7)).toBeNull();
+    expect(val(kpi(j, "coins"), 7)).toBe(0);
+    expect(val(kpi(j, "completion"), 7)).toBe(0);
+    for (const id of ["activeLearners", "quizAccuracy", "coins", "completion"]) expect(kpi(j, id).definition).toContain("الموقوفين");
+  });
+  it("staff rows are left out of coins, accuracy and completion", async () => {
+    const admin = await signIn("admin");
+    await attempt(admin.id, 1); await coin(admin.id, 50); await lesson(admin.id, "st1");
+    const j = await (await get()).json() as KpiReport;
+    expect(val(kpi(j, "quizAccuracy"), 7)).toBeNull();
+    expect(val(kpi(j, "coins"), 7)).toBe(0);
+    expect(val(kpi(j, "completion"), 7)).toBe(0);
+  });
+  it("coins count only grants (delta above 0)", async () => {
+    await signIn("admin");
+    const a = await seedUser("learner");
+    await coin(a.id, 10); await coin(a.id, -4);
+    expect(val(kpi(await (await get()).json() as KpiReport, "coins"), 7)).toBe(10);
+  });
+  it("source labels have no raw table names", async () => {
+    await signIn("admin");
+    const j = await (await get()).json() as KpiReport;
+    for (const k of j.kpis) expect(k.source).not.toMatch(/[A-Za-z_]/);
+  });
+});
+
+describe("denied and failing requests", () => {
+  it("writes an ADMIN_DENIED audit row for a refused reviewer", async () => {
+    const u = await signIn("reviewer");
+    expect((await get()).status).toBe(403);
+    const rows = (await db().prepare("SELECT * FROM audit_events WHERE action='ADMIN_DENIED' ORDER BY seq").all<Record<string, string>>()).results;
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({ actor_id: u.id, actor_role: "reviewer", target_id: "GET /api/admin/kpis", result: "denied" });
+  });
+  it("a failing query returns 500 with no numbers, no detail, and logs the error", async () => {
+    await signIn("admin");
+    const real = env.DB;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Only SQL that touches the KPI tables fails; auth queries pass through to the real DB.
+    const d = real as unknown as { prepare: (sql: string) => unknown };
+    setEnv("DB", new Proxy(d, {
+      get(t, p) {
+        if (p === "prepare") return (sql: string) => {
+          if (/quiz_attempts|point_ledger/.test(sql)) throw new Error("secret-sql-detail");
+          return t.prepare(sql);
+        };
+        const v = Reflect.get(t, p);
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    }));
+    try {
+      const res = await get();
+      expect(res.status).toBe(500);
+      const text = await res.text();
+      expect(JSON.parse(text)).toEqual({ error: "KPI_QUERY_FAILED" });
+      expect(text).not.toContain("secret");
+      expect(log).toHaveBeenCalled();
+    } finally {
+      setEnv("DB", real);
+      log.mockRestore();
+    }
   });
 });
 
