@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { AdminState } from '@/components/admin-state';
 
@@ -39,10 +39,36 @@ function fromQuestion(q: Q): Form {
   return { id: q.id, level: q.level, type: q.type, question: q.question, options: q.options.map(o => o.label).join('\n'), correct: String(idx >= 0 ? idx + 1 : 1), hint: q.hint, explanation: q.explanation, sourceUrl: q.sourceUrl };
 }
 
+/**
+ * Everything the approver is approving, in the row next to the Approve button: the question, every option with the correct one
+ * marked, the explanation, the hint and the source link. These are exactly the values the digest covers (lib/question-admin.ts rowDigest).
+ * For an ordering question correctKey lists the keys in the correct order, so the options are shown numbered in that order.
+ */
+function QuestionDetail({ q }: { q: Q }) {
+  const ordering = q.type === 'ordering';
+  const order = ordering ? q.correctKey.split(',').map(k => q.options.find(o => o.key === k)).filter((o): o is { key: string; label: string } => !!o) : [];
+  return <div>
+    <strong>{q.question}</strong>
+    {ordering
+      ? <><p>الترتيب الصحيح:</p><ol>{order.map(o => <li key={o.key}>{o.label}</li>)}</ol></>
+      : <><p>الخيارات:</p><ul>{q.options.map(o => <li key={o.key}>{o.label}{o.key === q.correctKey && <> <strong>(الإجابة الصحيحة)</strong></>}</li>)}</ul></>}
+    <p>الشرح: {q.explanation}</p>
+    {q.hint && <p>التلميح: {q.hint}</p>}
+    <p>المصدر: {q.sourceUrl.startsWith('https://') ? <a href={q.sourceUrl} target="_blank" rel="noopener noreferrer" dir="ltr">{q.sourceUrl}</a> : <bdi dir="ltr">{q.sourceUrl}</bdi>}</p>
+  </div>;
+}
+
 export function AdminQuestions() {
   const [data, setData] = useState<Data | null>(null), [state, setState] = useState<'loading' | 'denied' | 'ok' | 'error'>('loading');
   const [status, setStatus] = useState(''), [level, setLevel] = useState(''), [page, setPage] = useState(1);
   const [form, setForm] = useState<Form | null>(null), [msg, setMsg] = useState(''), [msgErr, setMsgErr] = useState(false), [busy, setBusy] = useState(false);
+
+  // The status message region stays mounted (a live region must exist before its text changes). After every action the message
+  // gets focus, so a keyboard or screen-reader user lands on the result; opening the form moves focus to its title.
+  const msgRef = useRef<HTMLDivElement>(null), formTitleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (msg) msgRef.current?.focus(); }, [msg]);
+  const formOpen = form !== null, formId = form?.id ?? null;
+  useEffect(() => { if (formOpen) formTitleRef.current?.focus(); }, [formOpen, formId]);
 
   const load = useCallback(async () => {
     try {
@@ -79,11 +105,11 @@ export function AdminQuestions() {
     {state === 'loading' && !data && <AdminState kind="loading" />}
     {state === 'error' && !data && <AdminState kind="error" onRetry={load} />}
     {state === 'error' && data && <AdminState kind="stale" onRetry={load} />}
-    {msg && <p role={msgErr ? 'alert' : 'status'} className={msgErr ? 'error-note' : undefined}>{msg}</p>}
+    <div ref={msgRef} tabIndex={-1} role="status" aria-live="polite" aria-atomic="true" className={msgErr ? 'error-note' : undefined}>{msg}</div>
     {data && <div className="admin-stats">{Object.entries(STATUS).map(([k, l]) => <div key={k}><span>{l}</span><strong>{String(data.counts[k] ?? 0)}</strong></div>)}</div>}
     <p><button className="btn-primary" onClick={() => { setForm({ ...empty }); setMsg(''); }}>إضافة سؤال</button></p>
     {form && <form className="correction-panel" aria-labelledby="q-form-title" onSubmit={save} onKeyDown={e => { if (e.key === 'Escape') setForm(null); }}>
-      <h2 id="q-form-title">{form.id ? 'تعديل سؤال' : 'سؤال جديد'}</h2>
+      <h2 id="q-form-title" ref={formTitleRef} tabIndex={-1}>{form.id ? 'تعديل سؤال' : 'سؤال جديد'}</h2>
       <label>المستوى<select value={form.level} onChange={set('level')}>{LEVELS.map(l => <option key={l}>{l}</option>)}</select></label>
       <label>النوع<select value={form.type} onChange={set('type')}>{Object.entries(TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label>السؤال<textarea required minLength={5} maxLength={500} rows={2} value={form.question} onChange={set('question')} /></label>
@@ -101,7 +127,7 @@ export function AdminQuestions() {
     </div>
     {data && (data.questions.length === 0 ? <AdminState kind="empty" /> : <div className="admin-table-wrap"><table className="admin-table"><caption>الأسئلة</caption>
       <thead><tr><th scope="col">السؤال</th><th scope="col">المستوى</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">إجراءات</th></tr></thead><tbody>
-        {data.questions.map(q => <tr key={q.id}><td>{q.question}</td><td>{q.level}</td><td>{TYPE[q.type] ?? q.type}</td><td>{STATUS[q.status] ?? q.status}</td>
+        {data.questions.map(q => <tr key={q.id}><td><QuestionDetail q={q} /></td><td>{q.level}</td><td>{TYPE[q.type] ?? q.type}</td><td>{STATUS[q.status] ?? q.status}</td>
           <td>
             {q.status !== 'RETIRED' && <button className="btn-outline" aria-label={'تعديل: ' + q.question} onClick={() => { setForm(fromQuestion(q)); setMsg(''); }}>تعديل</button>}
             {q.status === 'DRAFT' && data.can.approve && <button className="btn-outline" disabled={busy} aria-label={'اعتماد: ' + q.question} onClick={() => send('PUT', { id: q.id, action: 'approve', digest: q.digest }, 'تم اعتماد السؤال. سيصل إلى المتعلمين.')}>اعتماد</button>}

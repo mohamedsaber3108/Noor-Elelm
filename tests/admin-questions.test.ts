@@ -302,7 +302,9 @@ describe("audit", () => {
     const rows = await audits();
     expect(rows.map((r) => r.action)).toEqual(["QUESTION_CREATED", "QUESTION_EDITED", "QUESTION_APPROVED", "QUESTION_RETIRED"]);
     for (const r of rows) { expect(r.target_id).toBe(id); expect(r.actor_id).toBe(a.id); }
-    expect(JSON.parse(rows[2].detail_json)).toEqual({ from: "DRAFT", mode: "single_approver", digest: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(JSON.parse(rows[2].detail_json)).toEqual({
+      from: "DRAFT", mode: "single_approver", digest: expect.stringMatching(/^[0-9a-f]{64}$/), self_approval: true, reason: "single_approver",
+    });
   });
   it("a refused write leaves no QUESTION row", async () => {
     await signIn("admin");
@@ -365,6 +367,49 @@ describe("only APPROVED questions reach learners", () => {
     const src = readFileSync(new URL("../app/api/quiz/next/route.ts", import.meta.url), "utf8");
     expect(src).toContain("approvedQuestions(db)");
     expect(src).not.toContain("FROM quiz_questions");
+  });
+});
+
+describe("approval audit detail", () => {
+  it("a single approver approving their own question is allowed and the audit row says so", async () => {
+    const a = await signIn("admin");
+    const id = await create();
+    expect((await approve(id)).status).toBe(200);
+    const row = (await audits()).find((x) => x.action === "QUESTION_APPROVED")!;
+    expect(row.actor_id).toBe(a.id);
+    expect(JSON.parse(row.detail_json)).toMatchObject({ self_approval: true, reason: "single_approver", mode: "single_approver" });
+  });
+  it("an approval by a second person is logged with self_approval false and no reason", async () => {
+    await signIn("admin");
+    const id = await create();
+    await signIn("admin"); // another admin, who never touched the question
+    expect((await approve(id)).status).toBe(200);
+    const d = JSON.parse((await audits()).find((x) => x.action === "QUESTION_APPROVED")!.detail_json);
+    expect(d).toMatchObject({ self_approval: false, mode: "second_person" });
+    expect(d).not.toHaveProperty("reason");
+  });
+});
+
+describe("approver sees what is approved, and focus follows actions (source checks, no render runner)", () => {
+  const src = readFileSync(new URL("../components/admin-questions.tsx", import.meta.url), "utf8");
+  it("shows the options with the correct one marked, the explanation, the hint and the source link in the row with the Approve button", () => {
+    expect(src).toContain("function QuestionDetail");
+    expect(src).toContain("<QuestionDetail q={q} />");
+    for (const part of ["q.options.map", "q.correctKey", "q.explanation", "q.hint", "q.sourceUrl", "(الإجابة الصحيحة)", "الترتيب الصحيح"]) expect(src, part).toContain(part);
+    expect(src.indexOf("<QuestionDetail q={q} />")).toBeLessThan(src.indexOf("action: 'approve'")); // same table row, before the buttons
+  });
+  it("keeps one status region mounted (role status, aria-live polite, tabIndex -1) and focuses it when a message is set", () => {
+    expect(src).toMatch(/<div ref=\{msgRef\} tabIndex=\{-1\} role="status" aria-live="polite"/);
+    expect(src).not.toMatch(/\{msg && <p role=/); // never mounted only while there is a message
+    expect(src).toContain("msgRef.current?.focus()");
+  });
+  it("moves focus to the form title when the form opens", () => {
+    expect(src).toContain("formTitleRef.current?.focus()");
+    expect(src).toMatch(/<h2 id="q-form-title" ref=\{formTitleRef\} tabIndex=\{-1\}>/);
+  });
+  it("sends the digest the row was shown with, and adds no English text", () => {
+    expect(src).toContain("digest: q.digest");
+    for (const t of ["الإجابة الصحيحة", "الشرح:", "المصدر:", "الخيارات:"]) expect(src).toContain(t);
   });
 });
 

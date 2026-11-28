@@ -156,6 +156,7 @@ export async function approveQuestion(db: D1Database, actor: Actor, source: stri
   if (row.status !== "DRAFT") return { ok: false, error: "NOT_DRAFT", status: 409 };
   if ((await rowDigest(row)) !== digest) return changedFail();
   let mode = "second_person";
+  let selfApproval = false;
   // Creator or any editor of this question (not only the last one) may not approve it while another approver exists.
   const touched = await db.prepare("SELECT 1 AS n FROM audit_events WHERE target_id=? AND actor_id=? AND action IN ('QUESTION_CREATED','QUESTION_EDITED') LIMIT 1")
     .bind(id, actor.userId).first();
@@ -164,6 +165,7 @@ export async function approveQuestion(db: D1Database, actor: Actor, source: stri
     const n = (await db.prepare(`SELECT COUNT(*) AS n FROM users WHERE suspended_at IS NULL AND role IN (${roles.map(() => "?").join(",")})`).bind(...roles).first<{ n: number }>())?.n ?? 0;
     if (Number(n) > 1) return { ok: false, error: "SELF_APPROVAL_REFUSED", status: 403 };
     mode = "single_approver";
+    selfApproval = true; // allowed only because no other active approver exists; the audit row says so
   }
   // First statement of the batch: stops the whole batch (integer overflow, as in lib/admin-requests.ts) when the row is no longer
   // the DRAFT with the same field values that was checked above, so an edit between the check and the write cannot be approved unseen.
@@ -174,7 +176,7 @@ export async function approveQuestion(db: D1Database, actor: Actor, source: stri
     const done = await runAudited(db, async () => [
       guard,
       db.prepare("UPDATE quiz_questions SET status='APPROVED',reviewed_by=? WHERE id=? AND status='DRAFT'").bind(actor.userId, id),
-      await auditStatement(db, { actorId: actor.userId, actorRole: actor.role, action: "QUESTION_APPROVED", targetId: id, detail: { from: "DRAFT", mode, digest }, source }),
+      await auditStatement(db, { actorId: actor.userId, actorRole: actor.role, action: "QUESTION_APPROVED", targetId: id, detail: { from: "DRAFT", mode, digest, self_approval: selfApproval, ...(selfApproval ? { reason: "single_approver" } : {}) }, source }),
     ]);
     return done ? { ok: true } : { ok: false, error: AUDIT_UNAVAILABLE, status: 503 };
   } catch (e) {
