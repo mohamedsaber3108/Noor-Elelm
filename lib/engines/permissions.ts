@@ -13,9 +13,9 @@ export function createPermissionsEngine(): PermissionsEngine {
     description: "Roles and permissions (lib/rbac.ts).",
     version: "0.1.0",
     enabled: true,
-    health: { last_ok_at: null, last_error: null },
+    health: { last_ok_at: null, last_error: null, last_error_at: null },
     setup() { /* no events yet; role changes will be listened to here */ },
     can,
-    catalogue: () => CATALOGUE,
+    catalogue: () => Object.freeze({ ...CATALOGUE }) as typeof CATALOGUE,
   };
 }

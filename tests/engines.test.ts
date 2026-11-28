@@ -1,21 +1,45 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({ failContent: false }));
+vi.mock("@/lib/engines/content", async (orig) => {
+  const m = await orig<typeof import("@/lib/engines/content")>();
+  return {
+    ...m,
+    createContentEngine: () => {
+      const e = m.createContentEngine();
+      if (h.failContent) e.setup = () => { throw new Error("secret detail /etc/passwd"); };
+      return e;
+    },
+  };
+});
+
 import { GET as enginesGet } from "@/app/api/admin/engines/route";
 import { bus } from "@/lib/engines/bus";
 import { initEngines, resetInit } from "@/lib/engines/init";
 import { all, register, resetRegistry, setEnabled, status } from "@/lib/engines/registry";
 import type { Engine } from "@/lib/engines/types";
-import { call, signIn } from "./helpers";
+import { call, db, signIn } from "./helpers";
 
 const make = (name: string, setup: Engine["setup"] = () => {}): Engine => ({
-  name, description: `${name} engine`, version: "1.0.0", enabled: true, setup, health: { last_ok_at: null, last_error: null },
+  name, description: `${name} engine`, version: "1.0.0", enabled: true, setup, health: { last_ok_at: null, last_error: null, last_error_at: null },
 });
 
-beforeEach(() => { resetRegistry(); resetInit(); });
+beforeEach(() => { resetRegistry(); resetInit(); h.failContent = false; vi.spyOn(console, "error").mockImplementation(() => {}); vi.spyOn(console, "info").mockImplementation(() => {}); });
 
 describe("engine registry", () => {
   it("registers an engine and reports its status", () => {
     register(make("a"));
-    expect(status()).toEqual([{ name: "a", description: "a engine", version: "1.0.0", enabled: true, health: { last_ok_at: null, last_error: null } }]);
+    expect(status()).toEqual([{ name: "a", description: "a engine", version: "1.0.0", enabled: true, health: { last_ok_at: null, last_error: null, last_error_at: null } }]);
+  });
+  it("status() has exactly the documented keys", () => {
+    register(make("a"));
+    const s = status()[0];
+    expect(Object.keys(s).sort()).toEqual(["description", "enabled", "health", "name", "version"]);
+    expect(Object.keys(s.health).sort()).toEqual(["last_error", "last_error_at", "last_ok_at"]);
+  });
+  it("logs when an engine is registered", () => {
+    register(make("a"));
+    expect(console.info).toHaveBeenCalledWith("Engine registered: a");
   });
   it("refuses a duplicate name", () => {
     register(make("a"));
@@ -29,7 +53,9 @@ describe("engine registry", () => {
     bus.emit("user.suspended", { id: 1 });
     expect(seen).toEqual([{ id: 1 }]);
     const s = Object.fromEntries(status().map((e) => [e.name, e.health]));
-    expect(s.bad.last_error).toBe("boom");
+    expect(s.bad.last_error).toBe("handler_failed");
+    expect(s.bad.last_error_at).not.toBeNull();
+    expect(JSON.stringify(s.bad)).not.toContain("boom");
     expect(s.good.last_error).toBeNull();
     expect(s.good.last_ok_at).not.toBeNull();
   });
@@ -60,6 +86,17 @@ describe("initEngines", () => {
     initEngines();
     expect(all().map((e) => e.name)).toEqual(["content", "permissions"]);
   });
+  it("survives an engine that throws in setup: the others register and the error is a short code", () => {
+    h.failContent = true;
+    initEngines();
+    const s = Object.fromEntries(status().map((e) => [e.name, e.health]));
+    expect(Object.keys(s).sort()).toEqual(["content", "permissions"]);
+    expect(s.content.last_error).toBe("handler_failed");
+    expect(JSON.stringify(s.content)).not.toContain("secret");
+    expect(s.permissions.last_error).toBeNull();
+    initEngines();
+    expect(all()).toHaveLength(2);
+  });
   it("marks the content engine healthy when a content event arrives", () => {
     initEngines();
     bus.emit("content.revision_saved", {});
@@ -69,9 +106,23 @@ describe("initEngines", () => {
 
 describe("GET /api/admin/engines", () => {
   const get = () => enginesGet(call("GET", "/api/admin/engines"));
+  it("is 403 for an anonymous caller and writes no audit row", async () => {
+    const res = await get();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "ADMIN_ACCESS_REQUIRED" });
+    const r = await db().prepare("SELECT COUNT(*) AS n FROM audit_events").first<{ n: number }>();
+    expect(r!.n).toBe(0);
+  });
   it("is 403 for a learner", async () => {
     await signIn("learner");
     expect((await get()).status).toBe(403);
+  });
+  it("writes an ADMIN_DENIED audit row when a reviewer is refused", async () => {
+    const u = await signIn("reviewer");
+    expect((await get()).status).toBe(403);
+    const rows = (await db().prepare("SELECT * FROM audit_events WHERE action='ADMIN_DENIED' ORDER BY seq").all<Record<string, string>>()).results;
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({ actor_id: u.id, actor_role: "reviewer", target_id: "GET /api/admin/engines", result: "denied" });
   });
   it("is 403 for a reviewer, who has no audit.read", async () => {
     await signIn("reviewer");

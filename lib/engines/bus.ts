@@ -21,8 +21,8 @@ export function createBus() {
     },
     emit(event: EventName, payload?: unknown): void {
       for (const { handler, owner } of handlers.get(event) ?? []) {
-        if (owner && !owner.enabled()) continue;
         try {
+          if (owner && !owner.enabled()) continue;
           handler(payload);
           owner?.onOk?.();
         } catch (e) {

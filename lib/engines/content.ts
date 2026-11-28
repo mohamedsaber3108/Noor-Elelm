@@ -11,7 +11,7 @@ export function createContentEngine(): Engine {
     description: "Editorial workflow: content revisions, reviews and corrections.",
     version: "0.1.0",
     enabled: true,
-    health: { last_ok_at: null, last_error: null },
+    health: { last_ok_at: null, last_error: null, last_error_at: null },
     setup(bus) {
       for (const ev of EVENTS) if (ev.startsWith("content.") || ev.startsWith("correction.")) bus.subscribe(ev, () => {});
     },

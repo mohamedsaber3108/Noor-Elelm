@@ -19,7 +19,8 @@ export interface EngineBus {
   emit(event: EventName, payload?: unknown): void;
 }
 
-export type Health = { last_ok_at: string | null; last_error: string | null };
+/** last_error is a short code (an error name or "handler_failed"), never a raw message. The full error goes to the server log. */
+export type Health = { last_ok_at: string | null; last_error: string | null; last_error_at: string | null };
 
 export interface Engine {
   name: string;

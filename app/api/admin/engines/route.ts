@@ -10,7 +10,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 /**
  * GET: engine list with health. Staff holding audit.read (today: admin) with a verified MFA session.
  * getCurrentUser already treats an unverified staff session as signed out, same as /api/admin/audit.
- * Engines are registered lazily here. shortcut: module state is per instance (per Worker isolate),
+ * Engines are registered lazily here: nothing emits events yet, so startup init is not needed.
+ * Startup init comes with ENG-02, when the first emitter lands. shortcut: module state is per instance (per Worker isolate),
  * so health shows what this instance saw, not the whole fleet. Upgrade when health must be shared (store it in D1).
  */
 export async function GET(req: NextRequest) {
