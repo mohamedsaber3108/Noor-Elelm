@@ -32,6 +32,15 @@ describe("UsamLogo", () => {
   it("wraps every page in the header and footer", () => {
     expect(exp).toContain("<AppHeader dark={dark} setDark={setDark}/>{page}<Footer/>");
   });
+  it("keeps a compact USAM logo in the header on phones (order 017: every page, most users on mobile)", () => {
+    const header = exp.slice(exp.indexOf("function AppHeader"), exp.indexOf("function SectionTitle"));
+    expect(header).toContain('<UsamLogo variant="full" height={26}/>');
+    expect(header).toContain('<UsamLogo variant="nav" height={22}/>');
+    expect(logo).toContain('"usam-logo usam-logo-" + variant');
+    expect(css).toContain(".site-header .usam-logo-nav{display:none}");
+    expect(css).toMatch(/@media \(max-width:1000px\)\{\.site-header \.usam-logo-full\{display:none\}\.site-header \.usam-logo-nav\{display:block/);
+    expect(css).not.toContain(".site-header .usam-logo{display:none}");
+  });
 });
 
 describe("motion tokens", () => {
