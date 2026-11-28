@@ -38,10 +38,10 @@ describe("browser Back: automatic redirects replace the entry", () => {
   it("an ended staff session goes to /login with replace", () => {
     const s = read("staff-session-notice.tsx");
     expect(s).toContain("window.location.replace('/login')");
-    expect(s).not.toMatch(/location\.href\s*=/);
+    expect(s).not.toMatch(/location\.href\s*=(?!=)/);
   });
-  it("user-chosen redirects stay as they are", () => {
-    expect(read("mfa-page.tsx")).toContain("window.location.assign(returnTarget())");
+  it("MFA success replaces /mfa; account delete keeps assign", () => {
+    expect(read("mfa-page.tsx")).toContain("window.location.replace(returnTarget())");
     expect(read("account-page.tsx")).toContain("window.location.assign('/')");
   });
 });
