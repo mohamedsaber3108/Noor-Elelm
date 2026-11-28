@@ -1,0 +1,79 @@
+path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limited,notes
+/api/account,api,GET|PATCH|POST|DELETE,app/api/account/route.ts,signed-in,-,n,y,y,PATCH renames (zod strips role); POST changes password and revokes sessions (6 per 15 min); DELETE needs the password (5 per 15 min) and refuses the last admin
+/api/admin/admin-requests,api,GET|POST,app/api/admin/admin-requests/route.ts,admin,isAdmin,y,y,n,POST needs step-up (password and reason); self-approval refused; denied calls audited as ADMIN_DENIED
+/api/admin/audit,api,GET,app/api/admin/audit/route.ts,admin,isAdmin,y,-,n,read-only; secret-looking detail keys redacted; denied calls audited
+/api/admin/audit/verify,api,GET,app/api/admin/audit/verify/route.ts,admin,isAdmin,y,-,n,read-only check of the audit hash chain; changes nothing; denied calls audited
+/api/admin/content,api,GET|PUT,app/api/admin/content/route.ts,staff,isReviewer,y,y,n,PUT edits a draft with a revision check; denied calls audited
+/api/admin/editorial,api,GET,app/api/admin/editorial/route.ts,staff,isReviewer,y,-,n,counts only; denied calls audited
+/api/admin/engines,api,GET,app/api/admin/engines/route.ts,admin,audit.read,y,-,n,engine list and health; denied calls audited
+/api/admin/import,api,GET|POST,app/api/admin/import/route.ts,staff,isReviewer,y,y,n,POST imports archive rows in batches of 40 at most; denied calls audited
+/api/admin/kpis,api,GET,app/api/admin/kpis/route.ts,admin,isAdmin,y,-,n,learner KPIs; a failed query is 500 and never zeros; denied calls audited
+/api/admin/review,api,GET|POST,app/api/admin/review/route.ts,staff,isReviewer,y,y,n,POST records a review decision with an audit row; denied calls audited
+/api/admin/settings,api,GET|PUT,app/api/admin/settings/route.ts,admin,isAdmin,y,y,n,PUT writes the setting and its audit row in one batch; GAP: a refused caller leaves no ADMIN_DENIED row
+/api/admin/users,api,GET|PUT|DELETE,app/api/admin/users/route.ts,admin,isAdmin,y,y,n,PUT role and suspend need step-up; resetMfa and note do not (admin MFA session only); DELETE signs a user out everywhere with no step-up; denied calls audited
+/api/admin/users/export,api,POST,app/api/admin/users/export/route.ts,admin,isAdmin,y,y,n,CSV export needs step-up; the audit row is written before the file
+/api/admin/visual-queue,api,GET,app/api/admin/visual-queue/route.ts,staff,isReviewer,y,-,n,read-only queue; denied calls audited
+/api/archive,api,GET,app/api/archive/route.ts,public,-,n,-,n,full text only for staff (isReviewer); everyone else gets the safe row
+/api/auth/[action],api,GET|POST,app/api/auth/[action]/route.ts,public,-,n,y,y,GET session; POST login and register (limits per IP and email) and logout; unknown action is 404
+/api/auth/mfa/enroll,api,POST,app/api/auth/mfa/enroll/route.ts,staff,isStaff,n,y,y,runs before MFA is verified (allowUnverified); learner gets 403 MFA_NOT_REQUIRED
+/api/auth/mfa/recover,api,POST,app/api/auth/mfa/recover/route.ts,staff,isStaff,n,y,y,one recovery code per call; runs before MFA is verified
+/api/auth/mfa/verify,api,POST,app/api/auth/mfa/verify/route.ts,staff,isStaff,n,y,y,TOTP check with replay guard; rotates the session id; runs before MFA is verified
+/api/auth/password-reset/confirm,api,POST,app/api/auth/password-reset/confirm/route.ts,public,-,n,y,y,single-use token; ends all sessions; signs nobody in
+/api/auth/password-reset/request,api,POST,app/api/auth/password-reset/request/route.ts,public,-,n,y,y,same answer whether or not the account exists
+/api/auth/verify-email/confirm,api,POST,app/api/auth/verify-email/confirm/route.ts,public,-,n,y,y,single-use token proves the mailbox
+/api/auth/verify-email/request,api,POST,app/api/auth/verify-email/request/route.ts,signed-in,-,n,y,y,5 per hour per user and per IP
+/api/corrections,api,GET|POST,app/api/corrections/route.ts,GET:staff|POST:signed-in,isReviewer (GET),n,y,y,POST limited to 5 reports per day per user and gated by feature.corrections_enabled; GET lists reports for staff
+/api/health,api,GET,app/api/health/route.ts,public,-,n,-,n,no-store; reports only ok or degraded
+/api/me,api,GET,app/api/me/route.ts,signed-in,-,n,-,n,own coins and challenge progress; no write method
+/api/quiz/answer,api,POST,app/api/quiz/answer/route.ts,signed-in,-,n,y,y,120 answers per hour; one-time served token; gated by feature.game_enabled
+/api/quiz/next,api,GET,app/api/quiz/next/route.ts,signed-in,-,n,-,y,120 served questions per hour; gated by feature.game_enabled
+/api/settings,api,GET,app/api/settings/route.ts,public,-,n,-,n,only site.* and feature.* keys; public cache 30 s
+/api/user-content,api,GET|POST,app/api/user-content/route.ts,signed-in,-,n,y,n,own bookmarks and read marks; POST accepts only bookmark; unbookmark; read
+/,page,GET,components/experience.tsx,public,-,n,-,-,home
+/explore,page,GET,components/experience.tsx,public,-,n,-,-,worlds list
+/search,page,GET,components/experience.tsx,public,-,n,-,-,search
+/quran,page,GET,components/experience.tsx,public,-,n,-,-,surah index
+/tafsir,page,GET,components/experience.tsx,public,-,n,-,-,tafsir index
+/library,page,GET,components/experience.tsx,public,-,n,-,-,infographic library
+/mosques,page,GET,components/experience.tsx,public,-,n,-,-,mosque index
+/start,page,GET,components/experience.tsx,public,-,n,-,-,track index
+/tracks,page,GET,components/experience.tsx,public,-,n,-,-,track index
+/game,page,GET,components/experience.tsx,signed-in,-,n,-,-,page shell is public HTML; the quiz APIs need a session
+/challenges,page,GET,components/experience.tsx,signed-in,-,n,-,-,same page as /game
+/dashboard,page,GET,components/experience.tsx,signed-in,-,n,-,-,page shell is public HTML; its data APIs need a session
+/methodology,page,GET,components/experience.tsx,public,-,n,-,-,method page
+/sources,page,GET,components/experience.tsx,public,-,n,-,-,same page as /methodology
+/kids,page,GET,components/experience.tsx,public,-,n,-,-,family page
+/family,page,GET,components/experience.tsx,public,-,n,-,-,same page as /kids
+/pricing,page,GET,components/experience.tsx,public,-,n,-,-,pricing note from public settings
+/rewards,page,GET,components/experience.tsx,public,-,n,-,-,rewards placeholder
+/support,page,GET,components/experience.tsx,public,-,n,-,-,support
+/privacy,page,GET,components/experience.tsx,public,-,n,-,-,privacy
+/terms,page,GET,components/experience.tsx,public,-,n,-,-,terms
+/accessibility,page,GET,components/experience.tsx,public,-,n,-,-,accessibility
+/institutions,page,GET,components/experience.tsx,public,-,n,-,-,institutions
+/login,page,GET,components/experience.tsx,public,-,n,-,-,sign in
+/register,page,GET,components/experience.tsx,public,-,n,-,-,sign up; closed unless registration is open
+/mfa,page,GET,components/experience.tsx,staff,-,n,-,-,MFA step for a staff session
+/forgot,page,GET,components/experience.tsx,public,-,n,-,-,password reset request
+/reset,page,GET,components/experience.tsx,public,-,n,-,-,password reset with token
+/verify-email,page,GET,components/experience.tsx,public,-,n,-,-,email verification with token
+/account,page,GET,components/experience.tsx,signed-in,-,n,-,-,account page
+/admin,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,editorial home; data comes from staff APIs
+/admin/infographics,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,infographic queue
+/admin/corrections,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,corrections inbox
+/admin/users,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,user admin
+/admin/settings,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,settings and modules
+/admin/audit,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,audit viewer
+/admin/editorial,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,editorial dashboard
+/admin/kpis,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,learner KPIs
+/worlds/[slug],page,GET,components/experience.tsx,public,-,n,-,-,slug must be a known world
+/worlds/[slug]/chapters/[n],page,GET,components/experience.tsx,public,-,n,-,-,n from 1 to the world's topic count
+/quran/[n],page,GET,components/experience.tsx,public,-,n,-,-,n from 1 to 114
+/tafsir/[n],page,GET,components/experience.tsx,public,-,n,-,-,n from 1 to 114
+/mosques/[slug],page,GET,components/experience.tsx,public,-,n,-,-,six known slugs
+/tracks/[slug],page,GET,components/experience.tsx,public,-,n,-,-,three known slugs
+/archive/[id],page,GET,components/experience.tsx,public,-,n,-,-,id must be in the archive summaries
+/corrections/[id],page,GET,components/experience.tsx,signed-in,-,n,-,-,correction form; id must be in the archive summaries
+/infographic/[id],page,GET,components/experience.tsx,public,-,n,-,-,id must be in the archive summaries
+/verify/[id],page,GET,components/experience.tsx,public,-,n,-,-,id must be in the archive summaries
