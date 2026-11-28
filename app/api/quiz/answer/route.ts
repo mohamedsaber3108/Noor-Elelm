@@ -3,13 +3,14 @@ import {getCurrentUser,isReviewer,sameOrigin} from '@/app/auth';
 import { env } from "cloudflare:workers";
 import { trialQuestions } from "@/lib/quiz-bank";
 import { featureOn } from "@/lib/settings";
+import { approvedQuestions } from "@/lib/question-admin";
 export async function POST(request:NextRequest){
  if(!sameOrigin(request))return NextResponse.json({error:'BAD_ORIGIN'},{status:403});
  const db=env.DB;if(!db)return NextResponse.json({error:"DATABASE_UNAVAILABLE"},{status:503});
  if(!await featureOn(db,"feature.game_enabled"))return NextResponse.json({error:"FEATURE_OFF"},{status:503});
  const u=await getCurrentUser();if(!u)return NextResponse.json({error:"SIGN_IN_REQUIRED"},{status:401});
  let body:{questionId?:string;answerKey?:string;token?:string};try{body=await request.json()}catch{return NextResponse.json({error:"INVALID_JSON"},{status:400})}
- const q=trialQuestions.find(x=>x.id===body.questionId);
+ const q=[...trialQuestions,...await approvedQuestions(db)].find(x=>x.id===body.questionId); // trial bank plus APPROVED admin questions only
  const keys=body.answerKey?.split(',')||[];
  const valid=!!q&&(q.type==='ordering'||q.type==='matching'?keys.length===q.options.length&&new Set(keys).size===q.options.length&&keys.every(k=>q.options.some(o=>o.key===k)):q.options.some(x=>x.key===body.answerKey));
  if(!valid||!body.token||!body.token.match(/^[0-9a-f-]{36}$/))return NextResponse.json({error:"INVALID_ANSWER"},{status:400});
