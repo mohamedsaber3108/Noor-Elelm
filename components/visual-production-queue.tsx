@@ -3,6 +3,8 @@ import Link from '@/components/full-page-link';
 import {useEffect,useMemo,useState} from 'react';
 import {ArrowLeft,Search,ShieldAlert} from 'lucide-react';
 import {sourceCategories} from '@/lib/worlds';
+import {AdminShell} from '@/components/admin-shell';
+import {AdminState,AdminStatsTable} from '@/components/admin-state';
 
 type Row={id:string;priority:number;sequence:number;title:string;world:string;source:string;location:string;review:{decision:string;note:string;created_at:string}|null};
 const labels:Record<string,string>={APPROVE:'موافقة مراجعة أولية',REJECT:'مرفوض',REQUEST_CHANGES:'مطلوب تعديل'};
@@ -21,14 +23,15 @@ export function VisualProductionQueue(){
  const visible=filtered.slice((page-1)*20,page*20);
  const reset=()=>setPage(1);
  return <main className="page-main">
-  <div className="admin-correction-link"><Link href="/admin">لوحة المحتوى</Link> · <Link href="/library">المكتبة</Link></div>
+  <AdminShell>
   <div className="page-hero"><span className="eyebrow">إدارة الإنتاج البصري</span><h1>خطة إنتاج أول ٢٠٠ إنفوجرافيك.</h1>
    <p>٢٠٠ مرشح للإنتاج، تُقدَّم فيها العناوين الموسومة بالإنفوجرافيك في ملفات المصدر. هذه قائمة عمل خاصة بالمراجعين، وليست ٢٠٠ مادة معتمدة أو تصميمًا جاهزًا للنشر.</p></div>
   <div className="review-warning"><ShieldAlert size={20}/><div><strong>قرار المراجع لا يعني الموافقة على الإنفوجرافيك أو إتاحته للجمهور.</strong>
    <p>يلزم لكل بطاقة نص مضبوط، ومصدر وموضع، وحقوق استخدام، ومراجعة علمية، وتدقيق تصميم وإصدار مستقل قبل النشر.</p></div></div>
-  {state==='loading'?<div className="empty-state">جار فتح قائمة الإنتاج…</div>:
-   state==='forbidden'?<div className="empty-state">تحتاج صلاحية مراجع للوصول إلى قائمة الإنتاج.</div>:
-   state==='error'?<div className="empty-state">تعذر فتح القائمة الآن. أعد المحاولة لاحقًا.</div>:<>
+  {state==='loading'?<AdminState kind="loading"/>:
+   state==='forbidden'?<AdminState kind="denied" loginHref="/login?return_to=%2Fadmin%2Finfographics"/>:
+   state==='error'?<AdminState kind="error" onRetry={()=>location.reload()}/>:<>
+   <AdminStatsTable caption="أرقام القائمة" rows={[['المعروض بعد الفلاتر',filtered.length],['كل المرشحات',rows.length]]}/>
    <div className="catalog-head"><div><span className="eyebrow">دفعة الإنتاج الأولى</span><h2>{filtered.length.toLocaleString('ar-EG')} من {rows.length.toLocaleString('ar-EG')} مرشح</h2>
     <p>يظهر آخر قرار نصي مسجل لكل نقطة؛ «بدون قرار» تعني أن المراجعة لم تُسجل بعد.</p></div></div>
    <div className="visual-queue-filters">
@@ -45,5 +48,5 @@ export function VisualProductionQueue(){
    {!filtered.length&&<div className="empty-state">لا توجد مرشحات بهذه الفلاتر.</div>}
    {filtered.length>20&&<div className="catalog-pagination"><button disabled={page===1} onClick={()=>setPage(page-1)}>السابق</button><span>{page} / {Math.ceil(filtered.length/20)}</span><button disabled={page>=Math.ceil(filtered.length/20)} onClick={()=>setPage(page+1)}>التالي</button></div>}
   </>}
- </main>
+ </AdminShell></main>
 }

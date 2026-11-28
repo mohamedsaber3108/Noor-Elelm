@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from 'react';
 import Link from '@/components/full-page-link';
+import { AdminShell } from '@/components/admin-shell';
+import { AdminState, AdminStatsTable } from '@/components/admin-state';
 
 type Data = {
   content: { byStatus: { status: string; count: number }[]; imported: number; available: number };
@@ -34,15 +36,20 @@ export function AdminEditorial() {
       .catch(() => setState('error'));
   }, []);
 
-  const nav = <nav className="admin-nav" aria-label="أقسام الإدارة"><Link href="/admin">المراجعة</Link> · <Link href="/admin/corrections">البلاغات</Link> · <Link href="/admin/infographics">الإنفوجرافيك</Link> · <Link href="/admin/users">المستخدمون</Link> · <Link href="/admin/settings">الإعدادات</Link> · <Link href="/admin/audit">سجل التدقيق</Link></nav>;
   const head = <div className="page-hero"><span className="eyebrow">الإدارة</span><h1><Both ar="لوحة التحرير" en="Editorial dashboard" /></h1>
     <p><Both ar="أرقام حقيقية من قاعدة البيانات. لا يُنشر شيء تلقائيًا: النشر غير مفعّل." en="Real numbers from the database. Nothing publishes automatically: publication is off." /></p></div>;
 
-  if (state === 'denied') return <main className="page-main">{head}<div className="empty-state"><Both ar="هذه الصفحة للمراجعين والمديرين فقط." en="This page is for reviewers and admins only." /> <Link href="/login?return_to=%2Fadmin%2Feditorial"><Both ar="تسجيل الدخول" en="Sign in" /></Link></div></main>;
-  return <main className="page-main">{head}{nav}
-    <div role="status" aria-live="polite">{state === 'loading' && <Both ar="جارٍ التحميل…" en="Loading…" />}</div>
-    {state === 'error' && <div role="alert" className="error-note"><Both ar="تعذر تحميل البيانات." en="Could not load the data." /></div>}
+  if (state === 'denied') return <main className="page-main"><AdminShell>{head}<AdminState kind="denied" loginHref="/login?return_to=%2Fadmin%2Feditorial" /></AdminShell></main>;
+  return <main className="page-main"><AdminShell>{head}
+    {state === 'loading' && <AdminState kind="loading" />}
+    {state === 'error' && <AdminState kind="error" onRetry={() => location.reload()} />}
     {data && <>
+      <AdminStatsTable caption="أرقام لوحة التحرير" rows={[
+        ['مسودات مستوردة', data.content.imported], ['متاح في الأرشيف', data.content.available], ['منشور', data.publication.released],
+        ...data.content.byStatus.map((s): [string, number] => ['الحالة ' + s.status, s.count]),
+        ['بلاغات التصحيح', data.corrections.total], ['بلاغات آخر ٧ أيام', data.corrections.last7Days], ['عمر أقدم بلاغ بالأيام', data.corrections.oldestAgeDays],
+        ['في طابور الإنفوجرافيك', data.infographics.queue], ['لها قرار مراجعة', data.infographics.withDecision], ['مواد لها قرار واحد على الأقل', data.reviews.reviewedItems],
+      ]} />
       <section aria-labelledby="ed-content"><h2 id="ed-content"><Both ar="المحتوى" en="Content" /></h2>
         <div className="admin-stats">
           <Card href="/admin" ar="مسودات مستوردة" en="Imported drafts" value={data.content.imported} />
@@ -70,5 +77,5 @@ export function AdminEditorial() {
           <Card href="/admin/infographics" ar="لها قرار مراجعة" en="With a review decision" value={data.infographics.withDecision} />
         </div></section>
     </>}
-  </main>;
+  </AdminShell></main>;
 }

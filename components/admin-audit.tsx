@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import Link from '@/components/full-page-link';
+import { AdminShell } from '@/components/admin-shell';
+import { AdminState } from '@/components/admin-state';
 
 type Row = { seq: number | null; time: string | null; actorId: string; actorRole: string | null; action: string; target: string; result: string | null; source: string | null; reason: string | null; detail: string; detailCut: boolean };
 type Cursor = { before?: number; beforeOld?: number };
@@ -44,15 +45,13 @@ export function AdminAudit() {
   const set = (k: keyof Filters) => (e: { target: { value: string } }) => setDraft(d => ({ ...d, [k]: e.target.value }));
   const apply = (e: React.FormEvent) => { e.preventDefault(); setApplied(draft); setStack([{}]); };
 
-  const nav = <nav className="admin-nav" aria-label="أقسام الإدارة"><Link href="/admin"><Bi ar="المراجعة" en="Review" /></Link> · <Link href="/admin/editorial"><Bi ar="لوحة التحرير" en="Editorial" /></Link> · <Link href="/admin/users"><Bi ar="المستخدمون" en="Users" /></Link> · <Link href="/admin/corrections"><Bi ar="البلاغات" en="Corrections" /></Link> · <Link href="/admin/settings"><Bi ar="الإعدادات" en="Settings" /></Link></nav>;
-  if (state === 'denied') return <main className="page-main"><div className="page-hero"><h1><Bi ar="سجل التدقيق" en="Audit log" /></h1></div><div className="empty-state"><Bi ar="هذه الصفحة للمديرين فقط." en="This page is for admins only." /> <Link href="/login?return_to=%2Fadmin%2Faudit"><Bi ar="تسجيل الدخول" en="Sign in" /></Link></div></main>;
+  if (state === 'denied') return <main className="page-main"><AdminShell><div className="page-hero"><h1><Bi ar="سجل التدقيق" en="Audit log" /></h1></div><AdminState kind="denied" loginHref="/login?return_to=%2Fadmin%2Faudit" /></AdminShell></main>;
 
   const text = (ar: string, en: string, role: 'status' | 'alert' = 'status') => <p role={role}><Bi ar={ar} en={en} /></p>;
-  return <main className="page-main">
+  return <main className="page-main"><AdminShell>
     <div className="page-hero"><span className="eyebrow"><Bi ar="الإدارة" en="Administration" /></span><h1><Bi ar="سجل التدقيق" en="Audit log" /></h1>
       <p><span lang="ar" dir="rtl">قراءة فقط. الأحدث أولًا. لا يمكن تعديل أي صف أو حذفه.</span>{' '}<span lang="en" dir="ltr">Read only. Newest first. No row can be edited or deleted.</span></p>
       <p><span lang="ar" dir="rtl">التصدير غير متاح: يحتاج تأكيد كلمة المرور من جديد، وهذا لم يُبنَ بعد.</span>{' '}<span lang="en" dir="ltr">Export is not available: it needs a password re-check, which is not built yet.</span></p></div>
-    {nav}
     <form onSubmit={apply} aria-label="Filters" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12, margin: '16px 0' }}>
       <label className="admin-search"><Bi ar="الإجراء" en="Action" /><input name="action" value={draft.action} onChange={set('action')} maxLength={64} dir="ltr" placeholder="ROLE_CHANGED" /></label>
       <label className="admin-search"><Bi ar="معرّف المنفّذ" en="Actor id" /><input name="actor" value={draft.actor} onChange={set('actor')} maxLength={64} dir="ltr" /></label>
@@ -70,8 +69,8 @@ export function AdminAudit() {
       </div>
     </form>
 
-    {state === 'loading' && text('جارٍ التحميل…', 'Loading…')}
-    {state === 'error' && text('تعذر تحميل السجل.', 'Could not load the log.', 'alert')}
+    {state === 'loading' && <AdminState kind="loading" />}
+    {state === 'error' && <AdminState kind={data ? 'stale' : 'error'} onRetry={load} />}
     {state === 'badinput' && text('إحدى قيم التصفية غير صالحة.', 'One filter value is not valid.', 'alert')}
     {state === 'ok' && data?.chain && text(
       data.chain.ok ? `السلسلة سليمة. ${data.chain.checked} صفًا فُحص، و${data.chain.skipped} قديمًا بلا تسلسل.` : `السلسلة مكسورة عند الرقم ${data.chain.brokenAt}.`,
@@ -103,5 +102,5 @@ export function AdminAudit() {
       <span role="status"><Bi ar="الصفحة" en="Page" /> {stack.length}</span>
       <button type="button" className="btn-outline" disabled={!data?.next || state === 'loading'} onClick={() => data?.next && setStack(s => [...s, data.next as Cursor])}><Bi ar="الأقدم" en="Older" /></button>
     </div>
-  </main>;
+  </AdminShell></main>;
 }

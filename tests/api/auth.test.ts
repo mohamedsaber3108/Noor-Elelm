@@ -109,7 +109,7 @@ describe("POST /api/auth/logout and other actions", () => {
 describe("GET /api/auth/session", () => {
   it("returns user null without a session", async () => {
     const res = await GET(call("GET", "/api/auth/session"), authCtx("session"));
-    expect(await res.json()).toEqual({ user: null, registrationOpen: false });
+    expect(await res.json()).toEqual({ user: null, registrationOpen: false, environment: "production" });
   });
   it("shows reviewer false for a learner and true for a reviewer", async () => {
     await signIn("learner");

@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from 'react';
 import Link from '@/components/full-page-link';
+import { AdminShell } from '@/components/admin-shell';
+import { AdminState } from '@/components/admin-state';
 
 type S = { key: string; value: boolean | string; default: boolean | string; updatedAt: number | null; updatedBy: string | null };
 type M = { id: string; nameAr: string; nameEn: string; path: string; roles: string[]; healthy: boolean; state: 'on' | 'off' | 'preview' };
@@ -62,11 +64,11 @@ export function AdminSettings() {
     } catch { setMsg({ ok: false, ar: 'تعذر الاتصال بالخادم. لم تُحذف تعديلاتك.', en: 'Could not reach the server. Your edits are kept.' }); } finally { setBusy(false); }
   }
 
-  if (state === 'denied') return <main className="page-main"><div className="page-hero"><h1><span lang="ar" dir="rtl">الإعدادات</span> <span lang="en" dir="ltr">Settings</span></h1></div><div className="empty-state"><span lang="ar" dir="rtl">هذه الصفحة للمديرين فقط.</span> <span lang="en" dir="ltr">This page is for admins only.</span> <Link href="/login?return_to=%2Fadmin%2Fsettings"><span lang="ar" dir="rtl">تسجيل الدخول</span> <span lang="en" dir="ltr">Sign in</span></Link></div></main>;
-  return <main className="page-main"><div className="page-hero"><span className="eyebrow">الإدارة</span><h1><span lang="ar" dir="rtl">الإعدادات والوحدات</span> <span lang="en" dir="ltr">Settings and modules</span></h1>
+  if (state === 'denied') return <main className="page-main"><AdminShell><div className="page-hero"><h1><span lang="ar" dir="rtl">الإعدادات</span> <span lang="en" dir="ltr">Settings</span></h1></div><AdminState kind="denied" loginHref="/login?return_to=%2Fadmin%2Fsettings" /></AdminShell></main>;
+  return <main className="page-main"><AdminShell><div className="page-hero"><span className="eyebrow">الإدارة</span><h1><span lang="ar" dir="rtl">الإعدادات والوحدات</span> <span lang="en" dir="ltr">Settings and modules</span></h1>
     <p><span lang="ar" dir="rtl">كل تغيير يحتاج سببًا ويُسجَّل في سجل التدقيق. النصوص نص عادي فقط.</span> <span lang="en" dir="ltr">Every change needs a reason and is recorded in the audit log. Text is plain text only.</span></p></div>
-    <nav className="admin-nav" aria-label="أقسام الإدارة"><Link href="/admin">المراجعة</Link> · <Link href="/admin/editorial">لوحة التحرير</Link> · <Link href="/admin/users">المستخدمون</Link> · <Link href="/admin/corrections">البلاغات</Link> · <Link href="/admin/infographics">الإنفوجرافيك</Link> · <Link href="/admin/audit">سجل التدقيق</Link></nav>
-    {state === 'error' && <div role="alert" className="error-note"><span lang="ar" dir="rtl">تعذر تحميل البيانات.</span> <span lang="en" dir="ltr">Could not load the data.</span></div>}
+    {state === 'loading' && <AdminState kind="loading" />}
+    {state === 'error' && <AdminState kind="error" onRetry={() => load()} />}
     {data && <>
       <section aria-labelledby="mods"><h2 id="mods"><span lang="ar" dir="rtl">الوحدات</span> <span lang="en" dir="ltr">Modules</span></h2>
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th><span lang="ar" dir="rtl">الوحدة</span> <span lang="en" dir="ltr">Module</span></th><th><span lang="ar" dir="rtl">من يراها</span> <span lang="en" dir="ltr">Who sees it</span></th><th><span lang="ar" dir="rtl">الحالة</span> <span lang="en" dir="ltr">State</span></th></tr></thead><tbody>
@@ -90,5 +92,5 @@ export function AdminSettings() {
         </form>
         {msg && <p role={msg.ok ? 'status' : 'alert'}><span lang="ar" dir="rtl">{msg.ar}</span> <span lang="en" dir="ltr">{msg.en}</span></p>}
       </section></>}
-  </main>;
+  </AdminShell></main>;
 }
