@@ -73,6 +73,30 @@ describe("every admin page uses AdminShell", () => {
   }
 });
 
+describe("editorial and corrections pages", () => {
+  for (const f of ["editorial", "corrections"]) {
+    it(`${f} shows AdminState error on a failed fetch and keeps numbers out of the source`, () => {
+      const src = read(`components/${f}.tsx`);
+      expect(src).toContain('<AdminState kind="error"');
+      expect(src).toContain('<AdminState kind="loading"');
+      expect(src).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]{2,}|<b>[\u0660-\u0669]/);
+      expect(src).not.toContain("3337");
+    });
+  }
+  it("denied only on 401 and 403 in the corrections inbox and the queue", () => {
+    expect(read("components/corrections.tsx")).toMatch(/r\.status===401\|\|r\.status===403/);
+    expect(read("components/visual-production-queue.tsx")).toMatch(/r\.status===401\|\|r\.status===403/);
+  });
+  it("the shell hides the nav while MFA is required", () => {
+    const src = read("components/admin-shell.tsx");
+    expect(src).toContain("user?.mfa === 'required'");
+    expect(src).toContain("who.mfa ? [] :");
+  });
+  it("the three admin pages show Arabic only (no English span)", () => {
+    for (const f of ["admin-editorial", "admin-settings", "admin-audit"]) expect(read(`components/${f}.tsx`)).not.toContain('lang="en"');
+  });
+});
+
 describe("new components", () => {
   it("have no negative letter-spacing", () => {
     for (const f of ["components/admin-shell.tsx", "components/admin-state.tsx"]) expect(read(f)).not.toMatch(/letterSpacing:\s*['"]?-|letter-spacing:\s*-/);
