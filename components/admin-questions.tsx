@@ -3,11 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { AdminState } from '@/components/admin-state';
 
-type Q = { id: string; level: string; type: string; question: string; options: { key: string; label: string }[]; correctKey: string; hint: string; explanation: string; sourceUrl: string; status: string; reviewedBy: string | null };
+type Q = { id: string; digest: string; level: string; type: string; question: string; options: { key: string; label: string }[]; correctKey: string; hint: string; explanation: string; sourceUrl: string; status: string; reviewedBy: string | null };
 type Data = { questions: Q[]; total: number; page: number; pageSize: number; counts: Record<string, number>; can: { approve: boolean } };
 type Form = { id: string | null; level: string; type: string; question: string; options: string; correct: string; hint: string; explanation: string; sourceUrl: string };
 
-const STATUS: Record<string, string> = { DRAFT: 'مسودة', NEEDS_CHANGES: 'تحتاج تعديلًا', APPROVED: 'معتمد', RETIRED: 'متوقف' };
+const STATUS: Record<string, string> = { DRAFT: 'مسودة', APPROVED: 'معتمد', RETIRED: 'متوقف' };
 const TYPE: Record<string, string> = { choice: 'اختيار من متعدد', boolean: 'صح أو خطأ', ordering: 'ترتيب' };
 const LEVELS = ['سهل', 'متوسط', 'متقدم'];
 const ERR: Record<string, string> = {
@@ -15,6 +15,8 @@ const ERR: Record<string, string> = {
   SELF_APPROVAL_REFUSED: 'لا يمكنك اعتماد سؤال كنت آخر من عدّله. يعتمده شخص آخر.',
   APPROVE_PERMISSION_REQUIRED: 'ليست لديك صلاحية الاعتماد.',
   NOT_DRAFT: 'لا يُعتمد إلا السؤال في حالة مسودة.',
+  QUESTION_CHANGED: 'تغيّر هذا السؤال بعد أن عرضتَه. حدّث الصفحة وراجعه من جديد قبل الاعتماد.',
+  NOT_EDITABLE: 'لا يمكن تعديل هذا السؤال في حالته الحالية.',
   QUESTION_RETIRED: 'السؤال متوقف ولا يمكن تعديله.',
   ALREADY_RETIRED: 'السؤال متوقف بالفعل.',
   NOT_FOUND: 'لم نجد هذا السؤال.',
@@ -58,6 +60,7 @@ export function AdminQuestions() {
       const r = await fetch('/api/admin/questions', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json().catch(() => ({})) as { error?: string; fields?: string[] };
       if (r.ok) { setMsg(ok); setMsgErr(false); setForm(null); await load(); return; }
+      if (d.error === 'QUESTION_CHANGED') await load(); // show the question as it is now, so it can be reviewed again
       const fields = d.fields?.map(f => FIELD[f]).filter(Boolean).join('، ');
       setMsg((d.error && ERR[d.error] || 'تعذر تنفيذ العملية.') + (fields ? ' الحقول: ' + fields : '')); setMsgErr(true);
     } catch { setMsg('تعذر الاتصال. حاول مرة أخرى.'); setMsgErr(true); } finally { setBusy(false); }
@@ -101,7 +104,7 @@ export function AdminQuestions() {
         {data.questions.map(q => <tr key={q.id}><td>{q.question}</td><td>{q.level}</td><td>{TYPE[q.type] ?? q.type}</td><td>{STATUS[q.status] ?? q.status}</td>
           <td>
             {q.status !== 'RETIRED' && <button className="btn-outline" aria-label={'تعديل: ' + q.question} onClick={() => { setForm(fromQuestion(q)); setMsg(''); }}>تعديل</button>}
-            {q.status === 'DRAFT' && data.can.approve && <button className="btn-outline" disabled={busy} aria-label={'اعتماد: ' + q.question} onClick={() => send('PUT', { id: q.id, action: 'approve' }, 'تم اعتماد السؤال. سيصل إلى المتعلمين.')}>اعتماد</button>}
+            {q.status === 'DRAFT' && data.can.approve && <button className="btn-outline" disabled={busy} aria-label={'اعتماد: ' + q.question} onClick={() => send('PUT', { id: q.id, action: 'approve', digest: q.digest }, 'تم اعتماد السؤال. سيصل إلى المتعلمين.')}>اعتماد</button>}
             {q.status !== 'RETIRED' && <button className="btn-outline" disabled={busy} aria-label={'إيقاف: ' + q.question} onClick={() => { if (window.confirm('إيقاف هذا السؤال؟ لن يصل إلى المتعلمين، ويبقى السجل.')) send('PUT', { id: q.id, action: 'retire' }, 'تم إيقاف السؤال.'); }}>إيقاف</button>}
           </td></tr>)}
       </tbody></table></div>)}

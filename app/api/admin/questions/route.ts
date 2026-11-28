@@ -54,9 +54,11 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, id: r.id, status: "DRAFT" }, { status: 201, headers: NO_STORE });
 }
 
+/** Approve must send the digest the list returned for that row (lib/question-admin.ts rowDigest). */
+const digestBody = z.object({ digest: z.string().regex(/^[0-9a-f]{64}$/) });
 const head = z.object({ id: z.string().min(1).max(80), action: z.enum(["edit", "retire", "approve"]) });
 
-/** PUT {id, action:"edit"|"retire"|"approve", ...fields for edit}. */
+/** PUT {id, action:"edit"|"retire"|"approve", ...fields for edit, digest for approve}. A changed row answers 409 QUESTION_CHANGED with an Arabic message. */
 export async function PUT(req: NextRequest) {
   const u = await manager(req);
   if (!u) return err("ADMIN_ACCESS_REQUIRED", 403);
@@ -70,8 +72,10 @@ export async function PUT(req: NextRequest) {
   const source = clientIp(req);
   if (action === "approve") {
     if (!can(u.role, "quiz.approve")) { await auditAdminDenied(req, ROUTE); return err("APPROVE_PERMISSION_REQUIRED", 403); }
-    const r = await approveQuestion(db, u, source, id);
-    return r.ok ? NextResponse.json({ ok: true, status: "APPROVED" }, { headers: NO_STORE }) : err(r.error, r.status);
+    const d = digestBody.safeParse(raw);
+    if (!d.success) return err("INVALID_INPUT", 400);
+    const r = await approveQuestion(db, u, source, id, d.data.digest);
+    return r.ok ? NextResponse.json({ ok: true, status: "APPROVED" }, { headers: NO_STORE }) : err(r.error, r.status, r.message ? { message: r.message } : {});
   }
   if (action === "retire") {
     const r = await retireQuestion(db, u, source, id);
