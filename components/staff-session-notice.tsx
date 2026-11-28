@@ -21,8 +21,7 @@ export function StaffSessionNotice() {
       const d = await (await fetch(touch ? '/api/auth/session' : '/api/auth/session?peek=1', { cache: 'no-store' })).json() as Probe;
       const left = d.user?.staffExpiresInSeconds;
       if (typeof left === 'number') { setEndsBy(d.user?.staffEndsBy === 'absolute' ? 'absolute' : 'idle'); deadline.current = Date.now() + left * 1000; return left; }
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload on purpose: the session is gone
-      if (deadline.current !== null && !d.user) window.location.href = '/login'; // the session ended
+      if (deadline.current !== null && !d.user) window.location.replace('/login'); // the session ended
       deadline.current = null;
     } catch { /* offline: try again at the next tick */ }
     return null;

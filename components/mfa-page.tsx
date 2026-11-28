@@ -61,7 +61,7 @@ export function MfaPage() {
       const d = await r.json().catch(() => ({})) as { error?: string; recoveryCodes?: string[] };
       if (!r.ok) { setError(d.error || 'X'); setCode(''); input.current?.focus(); return; }
       if (d.recoveryCodes) { setCodes(d.recoveryCodes); setStep('codes'); return; }
-      window.location.assign(returnTarget());
+      window.location.replace(returnTarget());
     } catch { setError('X'); } finally { setBusy(false); }
   }
 
@@ -84,7 +84,7 @@ export function MfaPage() {
     <button type="button" className="btn-outline" onClick={async () => { try { await navigator.clipboard.writeText(codes.join('\n')); setCopied(true); } catch { setCopied(false); } }}>نسخ الرموز · Copy codes</button>
     <p role="status">{copied ? 'تم النسخ · Copied' : ''}</p>
     <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={saved} onChange={e => setSaved(e.target.checked)} /><span><Bi ar="حفظت الرموز" en="I saved them" /></span></label>
-    <button type="button" className="btn-primary" disabled={!saved} onClick={() => window.location.assign(returnTarget())}>متابعة · Continue</button>
+    <button type="button" className="btn-primary" disabled={!saved} onClick={() => window.location.replace(returnTarget())}>متابعة · Continue</button>
   </div></main>;
 
   const recover = step === 'recover';
