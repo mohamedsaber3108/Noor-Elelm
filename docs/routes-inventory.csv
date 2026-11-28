@@ -1,6 +1,7 @@
 path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limited,notes
 /api/account,api,GET|PATCH|POST|DELETE,app/api/account/route.ts,signed-in,-,n,y,y,PATCH renames (zod strips role); POST changes password and revokes sessions (6 per 15 min); DELETE needs the password (5 per 15 min) and refuses the last admin
 /api/admin/admin-requests,api,GET|POST,app/api/admin/admin-requests/route.ts,admin,isAdmin,y,y,n,POST needs step-up (password and reason); self-approval refused; denied calls audited as ADMIN_DENIED
+/api/admin/ai/tools,api,GET|POST,app/api/admin/ai/tools/route.ts,admin,isAdmin + per-tool permission (lib/admin-ai/run.ts),y,y,y,GET lists tools the role may use; POST runs one read tool; off by default (admin.ai_enabled); daily cap per admin; every call audited as AI_TOOL_CALL; denied calls audited
 /api/admin/audit,api,GET,app/api/admin/audit/route.ts,admin,isAdmin,y,-,n,read-only; secret-looking detail keys redacted; denied calls audited
 /api/admin/audit/verify,api,GET,app/api/admin/audit/verify/route.ts,admin,isAdmin,y,-,n,read-only check of the audit hash chain; changes nothing; denied calls audited
 /api/admin/content,api,GET|PUT,app/api/admin/content/route.ts,staff,isReviewer,y,y,n,PUT edits a draft with a revision check; denied calls audited
