@@ -9,6 +9,7 @@ path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limi
 /api/admin/engines,api,GET,app/api/admin/engines/route.ts,admin,audit.read,y,-,n,engine list and health; denied calls audited
 /api/admin/import,api,GET|POST,app/api/admin/import/route.ts,staff,isReviewer,y,y,n,POST imports archive rows in batches of 40 at most; denied calls audited
 /api/admin/kpis,api,GET,app/api/admin/kpis/route.ts,admin,isAdmin,y,-,n,learner KPIs; a failed query is 500 and never zeros; denied calls audited
+/api/admin/questions,api,GET|POST|PUT,app/api/admin/questions/route.ts,staff,quiz.manage (PUT approve: quiz.approve),y,y,n,question bank; the refusal code is ADMIN_ACCESS_REQUIRED (not REVIEWER_ACCESS_REQUIRED); editorial roles may draft; approve is admin only (APPROVE_PERMISSION_REQUIRED) and needs the list digest; every write is audited; no delete
 /api/admin/review,api,GET|POST,app/api/admin/review/route.ts,staff,isReviewer,y,y,n,POST records a review decision with an audit row; denied calls audited
 /api/admin/settings,api,GET|PUT,app/api/admin/settings/route.ts,admin,isAdmin,y,y,n,PUT writes the setting and its audit row in one batch; GAP: a refused caller leaves no ADMIN_DENIED row
 /api/admin/users,api,GET|PUT|DELETE,app/api/admin/users/route.ts,admin,isAdmin,y,y,n,PUT role and suspend need step-up; resetMfa and note do not (admin MFA session only); DELETE signs a user out everywhere with no step-up; denied calls audited
@@ -67,6 +68,7 @@ path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limi
 /admin/settings,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,settings and modules
 /admin/audit,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,audit viewer
 /admin/editorial,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,editorial dashboard
+/admin/questions,page,GET,components/experience.tsx,staff,quiz.manage,y,-,-,question bank; approve needs quiz.approve (admin)
 /admin/kpis,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,learner KPIs
 /worlds/[slug],page,GET,components/experience.tsx,public,-,n,-,-,slug must be a known world
 /worlds/[slug]/chapters/[n],page,GET,components/experience.tsx,public,-,n,-,-,n from 1 to the world's topic count
