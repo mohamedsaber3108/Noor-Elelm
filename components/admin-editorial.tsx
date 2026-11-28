@@ -14,7 +14,7 @@ type Data = {
 
 const DEC: Record<string, string> = { APPROVE: 'موافقة', REJECT: 'رفض', REQUEST_CHANGES: 'طلب تعديل' };
 const STATUS_AR: Record<string, string> = { IMPORTED: 'مستورد', NEEDS_SOURCE: 'يحتاج مصدرًا', DRAFT: 'مسودة' };
-const statusAr = (x: string) => STATUS_AR[x] ?? 'حالة أخرى';
+const statusAr = (x: string) => STATUS_AR[x] ?? 'حالة أخرى: ' + x;
 const fmt = (n: number) => n.toLocaleString('ar-EG');
 
 function Both({ ar }: { ar: string }) {
