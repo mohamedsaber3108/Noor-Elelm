@@ -126,3 +126,16 @@ describe("erase follow-ups (PR #24 review)", () => {
     expect(await exists(a2.id)).toBe(true);
   });
 });
+
+describe("ERASE_TABLES matches the schema (PR #24 judges)", () => {
+  it("every table with a user_id column is in ERASE_TABLES, and every ERASE_TABLES entry has one", async () => {
+    const tables = (await db().prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'").all<{ name: string }>()).results.map((r) => r.name);
+    const withUserId: string[] = [];
+    for (const t of tables) {
+      const cols = (await db().prepare(`SELECT name FROM pragma_table_info('${t}')`).all<{ name: string }>()).results.map((c) => c.name);
+      if (cols.includes("user_id")) withUserId.push(t);
+    }
+    expect(withUserId.length).toBeGreaterThanOrEqual(10);
+    expect([...withUserId].sort()).toEqual([...ERASE_TABLES].sort());
+  });
+});

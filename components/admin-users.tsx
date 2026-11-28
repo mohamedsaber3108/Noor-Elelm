@@ -37,6 +37,7 @@ export function AdminUsers() {
   const [pending, setPending] = useState<Pending | null>(null), [pw, setPw] = useState(''), [why, setWhy] = useState(''), [formErr, setFormErr] = useState(''), [sending, setSending] = useState(false);
   const selects = useRef<Record<string, HTMLSelectElement | null>>({});
   const suspendButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const eraseButtons = useRef<Record<string, HTMLButtonElement | null>>({});
   const [reqTick, setReqTick] = useState(0);
   const [typedEmail, setTypedEmail] = useState('');
 
@@ -59,10 +60,10 @@ export function AdminUsers() {
   }
 
   function open(p: Pending) { setPending(p); setPw(''); setWhy(''); setMsg(''); setFormErr(''); setTypedEmail(''); }
-  function closeForm(p: Pending) {
+  function closeForm(p: Pending, done = false) {
     setPending(null); setPw(''); setWhy(''); setFormErr('');
-    // After an erase the row is gone, so focus goes to the search box.
-    requestAnimationFrame(() => (p.kind === 'role' ? selects.current[p.id] : suspendButtons.current[p.id] ?? document.querySelector<HTMLInputElement>('.admin-search input'))?.focus());
+    // After an erase the row is gone, so focus goes to the users list heading; on cancel it returns to the row's button.
+    requestAnimationFrame(() => (p.kind === 'role' ? selects.current[p.id] : p.kind === 'erase' ? (done ? document.getElementById('users-list-title') : eraseButtons.current[p.id]) : suspendButtons.current[p.id])?.focus());
   }
 
   async function confirm(e: React.FormEvent) {
@@ -82,7 +83,7 @@ export function AdminUsers() {
           ? (r.status === 202 ? 'أُرسل طلب الترقية إلى مدير. يحتاج موافقة مدير آخر.' : 'تم تحديث الدور.')
           : pending.kind === 'erase' ? 'تم حذف الحساب وبياناته نهائيًا.'
           : pending.kind === 'suspend' ? 'تم إيقاف الحساب وإنهاء جلساته.' : 'تمت إعادة تفعيل الحساب.';
-        setMsg(done); setMsgErr(false); closeForm(pending); load(); setReqTick(t => t + 1);
+        setMsg(done); setMsgErr(false); closeForm(pending, true); load(); setReqTick(t => t + 1);
       } else setFormErr((d.error && errorText[d.error]) || 'تعذر تنفيذ العملية.');
     } catch { setFormErr('تعذر الاتصال. حاول مرة أخرى.'); }
     finally { setSending(false); }
@@ -105,7 +106,7 @@ export function AdminUsers() {
       <h2 id="stepup-title">{formTitle[pending.kind]}</h2>
       <p><bdi>{pending.name}</bdi>{pending.kind === 'role' && <>: <strong>{roleNames[pending.role ?? ''] || pending.role}</strong></>}</p>
       {pending.kind === 'suspend' && <p>سيُنهى كل دخول لهذا الحساب، ولن يستطيع تسجيل الدخول حتى يُعاد تفعيل الحساب.</p>}
-      {pending.kind === 'erase' && <><p className="error-note">سيُحذف الحساب وكل بيانات التعلّم نهائيًا، ولا يمكن التراجع. اكتب بريد المستخدم للتأكيد.</p><label>بريد المستخدم<input type="email" dir="ltr" required maxLength={320} autoComplete="off" value={typedEmail} onChange={e => setTypedEmail(e.target.value)} autoFocus /></label></>}
+      {pending.kind === 'erase' && <><div role="alert" className="error-note"><p lang="ar" dir="rtl">سيُحذف الحساب وكل بيانات التعلّم نهائيًا. يبقى في سجل التدقيق صفّ برقم المستخدم فقط، وتبقى سجلات عمل الفريق. لا رجوع إلا من نسخة احتياطية. اكتب بريد المستخدم للتأكيد.</p><p lang="en" dir="ltr">The account and all its learning data are deleted for good. Kept: one audit row with the user id only, and staff work records. Undo is only from a backup. Type the email of the user to confirm.</p></div><label>بريد المستخدم <span lang="en" dir="ltr">User email</span><input type="email" dir="ltr" required maxLength={320} autoComplete="off" value={typedEmail} onChange={e => setTypedEmail(e.target.value)} autoFocus /></label></>}
       <label>كلمة المرور الخاصة بك<input type="password" autoComplete="current-password" required maxLength={200} value={pw} onChange={e => setPw(e.target.value)} aria-describedby="stepup-error" autoFocus={pending.kind !== 'erase'} /></label>
       <p id="stepup-error" role="alert" className={formErr ? 'error-note' : undefined}>{formErr}</p>
       <label>السبب (١٠ إلى ٣٠٠ حرف)<textarea required minLength={10} maxLength={300} rows={3} value={why} onChange={e => setWhy(e.target.value)} aria-describedby="stepup-count" /></label>
@@ -114,6 +115,7 @@ export function AdminUsers() {
     </form>}
     <AdminRequests refresh={reqTick} onDecided={load} />
     <AdminExport />
+    <h2 id="users-list-title" tabIndex={-1}>قائمة المستخدمين <span lang="en" dir="ltr">Users</span></h2>
     <label className="admin-search">بحث<input type="search" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="الاسم أو البريد" /></label>
     {data && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>النقاط</th><th>آخر دخول</th><th>إجراءات</th></tr></thead><tbody>
       {data.users.map(u => <tr key={u.id}><td><bdi>{u.name}</bdi></td><td dir="ltr">{u.email}</td>
@@ -123,7 +125,7 @@ export function AdminUsers() {
         <td>
           <button className="btn-outline" onClick={() => act('DELETE', { id: u.id }, 'تم إنهاء جلسات المستخدم.')}>إنهاء الجلسات</button>
           <button ref={el => { suspendButtons.current[u.id] = el; }} className="btn-outline" aria-label={(u.suspendedAt ? 'إعادة تفعيل حساب ' : 'إيقاف حساب ') + u.name} onClick={() => open({ kind: u.suspendedAt ? 'reactivate' : 'suspend', id: u.id, name: u.name })}>{u.suspendedAt ? 'إعادة التفعيل' : 'إيقاف'}</button>
-          {u.role !== 'admin' && <button className="btn-outline" aria-label={'حذف حساب ' + u.name} onClick={() => open({ kind: 'erase', id: u.id, name: u.name, email: u.email })}>حذف الحساب</button>}
+          {u.role !== 'admin' && <button ref={el => { eraseButtons.current[u.id] = el; }} className="btn-outline" aria-label={'حذف حساب ' + u.name} onClick={() => open({ kind: 'erase', id: u.id, name: u.name, email: u.email })}>حذف الحساب</button>}
           {u.role !== 'learner' && <button className="btn-outline" aria-label={'إعادة ضبط التحقق بخطوتين لـ ' + u.name} onClick={() => { if (window.confirm('إعادة ضبط التحقق بخطوتين لهذا المستخدم؟ سيُنهى دخوله ويُسجَّل الإجراء.')) act('PUT', { id: u.id, resetMfa: true }, 'تمت إعادة ضبط التحقق بخطوتين.'); }}>إعادة ضبط التحقق</button>}
           <details><summary>{u.staffNote ? 'ملاحظة الفريق' : 'إضافة ملاحظة'}</summary>
             <form onSubmit={e => saveNote(e, u.id)}>

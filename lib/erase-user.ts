@@ -28,7 +28,8 @@ export async function eraseUser(db: D1Database, id: string, a: Audit): Promise<b
     db.prepare("UPDATE admin_requests SET status='EXPIRED' WHERE target_id=? AND status='PENDING'").bind(id),
     // Rate-limit rows whose key ENDS with ":" + the user id or ":" + the email (login, reset, step-up, delete limits).
     db.prepare("DELETE FROM rate_limits WHERE substr(key, -1 - length(?1)) = ':' || ?1 OR substr(key, -1 - length((SELECT lower(email) FROM users WHERE id=?1))) = ':' || (SELECT lower(email) FROM users WHERE id=?1)").bind(id),
-    db.prepare("DELETE FROM users WHERE id=?").bind(id),
+    // Admin erase also guards the final delete; the guard statement above has already rolled back an admin target.
+    db.prepare(a.notAdmin ? "DELETE FROM users WHERE id=? AND role != 'admin'" : "DELETE FROM users WHERE id=?").bind(id),
     await auditStatement(db, { actorId: a.actorId, actorRole: a.actorRole, action: "ACCOUNT_DELETED", targetId: id, detail: a.detail, source: a.source, reason: a.reason }),
   ]);
 }
