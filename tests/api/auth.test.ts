@@ -109,7 +109,14 @@ describe("POST /api/auth/logout and other actions", () => {
 describe("GET /api/auth/session", () => {
   it("returns user null without a session", async () => {
     const res = await GET(call("GET", "/api/auth/session"), authCtx("session"));
-    expect(await res.json()).toEqual({ user: null, registrationOpen: false, environment: "production" });
+    expect(await res.json()).toEqual({ user: null, registrationOpen: false });
+  });
+  it("gives the environment to staff only", async () => {
+    setEnv("APP_ENV", "staging");
+    await signIn("learner");
+    expect((await (await GET(call("GET", "/api/auth/session"), authCtx("session"))).json()).environment).toBeUndefined();
+    await signIn("admin");
+    expect((await (await GET(call("GET", "/api/auth/session"), authCtx("session"))).json()).environment).toBe("staging");
   });
   it("shows reviewer false for a learner and true for a reviewer", async () => {
     await signIn("learner");

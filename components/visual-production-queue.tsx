@@ -13,7 +13,7 @@ export function VisualProductionQueue(){
  const [rows,setRows]=useState<Row[]>([]),[state,setState]=useState<'loading'|'ready'|'forbidden'|'error'>('loading');
  const [query,setQuery]=useState(''),[world,setWorld]=useState(''),[decision,setDecision]=useState(''),[page,setPage]=useState(1);
  useEffect(()=>{fetch('/api/admin/visual-queue').then(async r=>{
-  if(r.status===403){setState('forbidden');return}
+  if(r.status===401||r.status===403){setState('forbidden');return}
   if(!r.ok)throw Error('queue');
   const data=await r.json() as {rows:Row[]};setRows(data.rows);setState('ready')
  }).catch(()=>setState('error'))},[]);
