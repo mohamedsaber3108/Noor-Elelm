@@ -19,10 +19,20 @@ import * as usersExport from "@/app/api/admin/users/export/route";
 import * as visualQueue from "@/app/api/admin/visual-queue/route";
 import { PATCH as accountPatch } from "@/app/api/account/route";
 import { POST as authPost } from "@/app/api/auth/[action]/route";
-import { STEP_UP, authCtx, call, db, setEnv, signIn } from "./helpers";
+import { CATALOGUE, ROLES, ROLE_BUNDLES } from "@/lib/rbac";
+import { STEP_UP, authCtx, call, db, setEnv, signIn, signInUnverified } from "./helpers";
 
-// U3-44: every API route file is in docs/routes-inventory.csv; every admin route refuses a learner and an anonymous caller;
-// a "role" field in an update body is ignored. Source of the CSV: docs/routes-inventory.csv (path, kind, methods, file, auth, ...).
+// U3-44: every API route file is in docs/routes-inventory.csv; every admin route refuses anonymous callers, staff without verified MFA,
+// learners and (on admin-level routes) reviewers with the exact status and error code; allowed roles get through; a "role" field in
+// an update body is ignored. Source of the CSV: docs/routes-inventory.csv (path, kind, methods, file, auth, ...).
+//
+// Roles: lib/rbac.ts has NO "super_admin". The roles are learner, the six editorial roles (researcher, fact_checker, language_editor,
+// scholar, publisher, reviewer) and admin, plus anonymous callers. A test below pins that list, so adding a role (for example
+// super_admin) fails it and the matrix must be extended on purpose.
+//
+// What the routes return today (read from each route file): every admin route answers 403 for an anonymous caller too; none answers 401.
+// Admin-level routes (CSV auth "admin") answer {error:"ADMIN_ACCESS_REQUIRED"}; staff-level routes (CSV auth "staff", the isReviewer guard)
+// answer {error:"REVIEWER_ACCESS_REQUIRED"}. The tests derive the expected code from the CSV auth column.
 
 const ROOT = new URL("../", import.meta.url);
 const COLUMNS = ["path", "kind", "methods", "file", "auth", "permission", "mfa_required", "same_origin_writes", "rate_limited", "notes"];
@@ -95,23 +105,74 @@ describe("authorization matrix: admin routes", () => {
     for (const r of adminFiles) expect(MODULES[r.file], r.file).toBeDefined();
     expect(Object.keys(MODULES).sort()).toEqual(adminFiles.map((r) => r.file).sort());
   });
-  it("an anonymous caller gets 401 or 403 on every method of every admin route", async () => {
-    for (const r of adminFiles) for (const m of r.methods.split("|")) {
-      expect([401, 403], `${m} ${r.path}`).toContain((await hit(r.file, m)).status);
+  /** Exact refusal: status 403 and the code of the guard (admin-level: ADMIN_ACCESS_REQUIRED; staff-level: REVIEWER_ACCESS_REQUIRED). */
+  const expectDenied = async (who: string, r: Row, m: string) => {
+    const res = await hit(r.file, m);
+    const label = `${who} ${m} ${r.path}`;
+    expect(res.status, label).toBe(403);
+    expect((await res.json()).error, label).toBe(authFor(r, m) === "staff" ? "REVIEWER_ACCESS_REQUIRED" : "ADMIN_ACCESS_REQUIRED");
+  };
+  it("an anonymous caller gets exactly 403 and the guard's code on every method of every admin route", async () => {
+    for (const r of adminFiles) for (const m of r.methods.split("|")) await expectDenied("anonymous", r, m);
+  });
+  it("a staff session without verified MFA is refused like an anonymous caller (admin and reviewer)", async () => {
+    for (const role of ["admin", "reviewer"] as const) {
+      await signInUnverified(role);
+      for (const r of adminFiles) for (const m of r.methods.split("|")) await expectDenied(`${role} without MFA`, r, m);
     }
   });
-  it("a learner gets 401 or 403 on every method of every admin route", async () => {
+  it("a learner gets exactly 403 and the guard's code on every method of every admin route", async () => {
     await signIn("learner");
-    for (const r of adminFiles) for (const m of r.methods.split("|")) {
-      expect([401, 403], `${m} ${r.path}`).toContain((await hit(r.file, m)).status);
-    }
+    for (const r of adminFiles) for (const m of r.methods.split("|")) await expectDenied("learner", r, m);
   });
-  it("a reviewer gets 401 or 403 on every method of every admin-level route", async () => {
+  it("a reviewer gets exactly 403 ADMIN_ACCESS_REQUIRED on every method of every admin-level route", async () => {
     await signIn("reviewer");
+    let checked = 0;
     for (const r of adminFiles) for (const m of r.methods.split("|")) {
       if (authFor(r, m) !== "admin") continue;
-      expect([401, 403], `${m} ${r.path}`).toContain((await hit(r.file, m)).status);
+      await expectDenied("reviewer", r, m);
+      checked++;
     }
+    expect(checked).toBeGreaterThan(10);
+  });
+  it("the CSV marks the five reviewer-level files as staff and every other admin file as admin", () => {
+    expect(adminFiles.filter((r) => r.auth === "staff").map((r) => r.path).sort()).toEqual([
+      "/api/admin/content", "/api/admin/editorial", "/api/admin/import", "/api/admin/review", "/api/admin/visual-queue",
+    ]);
+    expect(adminFiles.filter((r) => r.auth !== "staff").every((r) => r.auth === "admin")).toBe(true);
+  });
+
+  // Positive cases. A GET with a verified MFA session answers 200, except /api/admin/content, which needs ?id and answers 400 ID_REQUIRED
+  // once the guard has let the caller in. For writes the allowed role must pass the guard: not 401 or 403, and no server error.
+  const GET_ALLOWED_STATUS: Record<string, number> = { "/api/admin/content": 400 };
+  const passesGuard = async (who: string, r: Row, m: string) => {
+    const res = await hit(r.file, m);
+    const label = `${who} ${m} ${r.path}`;
+    if (m === "GET") expect(res.status, label).toBe(GET_ALLOWED_STATUS[r.path] ?? 200);
+    else { expect([401, 403], label).not.toContain(res.status); expect(res.status, label).toBeLessThan(500); }
+  };
+  it("an admin with verified MFA passes every admin route: GET answers 200, writes pass the guard", async () => {
+    await signIn("admin");
+    for (const r of adminFiles) if (r.methods.split("|").includes("GET")) await passesGuard("admin", r, "GET");
+    for (const r of adminFiles) for (const m of r.methods.split("|")) if (m !== "GET") await passesGuard("admin", r, m);
+  });
+  it("a reviewer passes the staff-level routes: GET answers 200, writes pass the guard", async () => {
+    await signIn("reviewer");
+    for (const r of adminFiles) if (authFor(r, "GET") === "staff") await passesGuard("reviewer", r, "GET");
+    for (const r of adminFiles) for (const m of r.methods.split("|")) if (m !== "GET" && authFor(r, m) === "staff") await passesGuard("reviewer", r, m);
+  });
+  it.each(["researcher", "fact_checker", "language_editor", "scholar", "publisher"] as const)("the %s role passes the staff-level GET routes", async (role) => {
+    await signIn(role);
+    for (const r of adminFiles) if (authFor(r, "GET") === "staff") await passesGuard(role, r, "GET");
+  });
+  it("only admin-level routes stay closed to those editorial roles", async () => {
+    await signIn("publisher");
+    for (const r of adminFiles) if (authFor(r, "GET") === "admin" && r.methods.split("|").includes("GET")) await expectDenied("publisher", r, "GET");
+  });
+  it("lib/rbac.ts has no super_admin: the roles are learner, six editorial roles and admin", () => {
+    expect([...ROLES].sort()).toEqual(["admin", "fact_checker", "language_editor", "learner", "publisher", "researcher", "reviewer", "scholar"]);
+    expect(Object.keys(ROLE_BUNDLES)).not.toContain("super_admin");
+    expect(Object.keys(CATALOGUE).some((k) => k.includes("super_admin"))).toBe(false);
   });
   it("a refused learner changed nothing: no user changed role and no setting was written", async () => {
     const u = await signIn("learner");
