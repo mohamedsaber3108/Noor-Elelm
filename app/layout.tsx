@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./styles/motion-tokens.css";
 import "./globals.css";
 export const metadata: Metadata = {
   title: {default:"نور العلم | تعلّم الإسلام بثقة",template:"%s | نور العلم"},
