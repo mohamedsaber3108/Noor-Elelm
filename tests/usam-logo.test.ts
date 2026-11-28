@@ -41,6 +41,15 @@ describe("UsamLogo", () => {
     expect(css).toMatch(/@media \(max-width:1000px\)\{\.site-header \.usam-logo-full\{display:none\}\.site-header \.usam-logo-nav\{display:block/);
     expect(css).not.toContain(".site-header .usam-logo{display:none}");
   });
+  it("moves language, account links and the staff notice off the phone header (below 1000px)", () => {
+    const header = exp.slice(exp.indexOf("function AppHeader"), exp.indexOf("function SectionTitle"));
+    expect(header).toContain('className="panel-secondary"');
+    expect(header).toContain('<span className="header-secondary"><AccountLink u={account}/></span>');
+    expect(header).toContain('<div className="staff-notice-row"><StaffSessionNotice/></div>');
+    expect(header.match(/useAccount\(\)/g)).toHaveLength(1);
+    expect(css).toMatch(/@media \(max-width:1000px\)\{\.primary-nav,\.header-secondary\{display:none\}\.mobile-menu\{display:grid\}/);
+    expect(css).toContain("@media (max-width:480px){.site-header .brand-sub{display:none}");
+  });
 });
 
 describe("motion tokens", () => {
