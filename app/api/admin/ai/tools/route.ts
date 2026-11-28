@@ -7,7 +7,8 @@ import { run, toolList } from "@/lib/admin-ai/run";
 const NO_STORE = { "Cache-Control": "no-store" };
 const ROUTE = "/api/admin/ai/tools";
 const json = (body: unknown, status: number) => NextResponse.json(body, { status, headers: NO_STORE });
-const err = (error: string, status: number) => json({ error }, status);
+/** Same fields as the run() errors: the error code and a request_id (contract $defs/errorResponse). */
+const err = (error: string, status: number) => json({ error, request_id: crypto.randomUUID() }, status);
 
 /** GET: the tools this caller may use (contract $defs/toolList). Admin with a verified MFA session only, same guard as the audit route. */
 export async function GET(req: NextRequest) {

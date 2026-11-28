@@ -83,8 +83,9 @@ const editorialQueueSummary: RegistryTool = {
   },
   validator: z.object({}).strict(),
   async handler({ db }) {
-    const rows = (await db.prepare("SELECT status, COUNT(*) AS n FROM content_items GROUP BY status ORDER BY status LIMIT ?")
-      .bind(MAX_ROWS).all<{ status: string; n: number }>()).results;
+    const rows = (await db.prepare("SELECT status, COUNT(*) AS n FROM content_items GROUP BY status ORDER BY status")
+      // No LIMIT: content statuses are a small fixed set, and a LIMIT would make the total (the sum of the counts) wrong.
+      .all<{ status: string; n: number }>()).results;
     const by_status = rows.map((r) => ({ status: r.status, count: Number(r.n) }));
     return { result: { total: by_status.reduce((a, r) => a + r.count, 0), by_status }, source: "سجل مواد التحرير", rows: by_status.length };
   },

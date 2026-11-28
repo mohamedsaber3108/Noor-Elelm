@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/ai/tools/route";
 import { TOOLS, publicTool, rbacKey } from "@/lib/admin-ai/registry";
-import { run, toolsFor } from "@/lib/admin-ai/run";
+import { run, toolsFor, type RunResult } from "@/lib/admin-ai/run";
 import { CATALOGUE } from "@/lib/rbac";
 import { EVIL, call, db, seedUser, setEnv, signIn } from "./helpers";
 
@@ -12,6 +12,12 @@ const toolDef = contract.$defs.tool;
 const enable = () => db().prepare("INSERT INTO settings(key,value) VALUES('admin.ai_enabled','true') ON CONFLICT(key) DO UPDATE SET value='true'").run();
 const aiRows = () => db().prepare("SELECT * FROM audit_events WHERE action='AI_TOOL_CALL' ORDER BY seq").all<Record<string, string>>().then((r) => r.results);
 const post = (body: unknown, o = {}) => POST(call("POST", "/api/admin/ai/tools", body, o));
+/** Narrows a refused run to the contract error shape (not the failed tool-call shape). */
+const asErr = (r: RunResult) => {
+  expect(r.ok).toBe(false);
+  if (r.ok || !("error" in r.body)) throw new Error("expected an error body");
+  return { status: r.status, ...r.body };
+};
 const asAdmin = async () => { const u = await signIn("admin"); return { userId: u.id, role: "admin" }; };
 
 beforeEach(() => {
@@ -52,8 +58,8 @@ describe("kill switch", () => {
   it("is off by default: refuses with 503 and writes a denied audit row", async () => {
     const who = await asAdmin();
     const r = await run("recent_audit_events", {}, who);
-    expect(r.ok).toBe(false);
-    if (!r.ok) { expect(r.status).toBe(503); expect(r.body.error).toBe("ai_disabled"); expect(r.body.message).toMatch(/[\u0600-\u06FF]/); }
+    const e = asErr(r);
+    expect(e.status).toBe(503); expect(e.error).toBe("ai_disabled"); expect(e.message).toMatch(/[\u0600-\u06FF]/);
     const rows = await aiRows();
     expect(rows.length).toBe(1);
     expect(rows[0]).toMatchObject({ result: "denied", source: "ai", actor_id: who.userId });
@@ -84,8 +90,8 @@ describe("permissions and the tool list", () => {
     const learner = { userId: (await seedUser("learner")).id, role: "learner" };
     for (const name of ["recent_audit_events", "list_admin_requests"]) {
       const r = await run(name, {}, reviewer);
-      expect(r.ok, name).toBe(false);
-      if (!r.ok) { expect(r.status).toBe(403); expect(r.body.error).toBe("forbidden"); }
+      const e = asErr(r);
+      expect(e.status, name).toBe(403); expect(e.error).toBe("forbidden");
     }
     expect((await run("editorial_queue_summary", {}, reviewer)).ok).toBe(true);
     for (const t of TOOLS) expect((await run(t.name, {}, learner)).ok, t.name).toBe(false);
@@ -129,8 +135,8 @@ describe("unknown tool and input validation", () => {
     await enable();
     for (const name of ["nope", "set_feature_flag", "", 42, null]) {
       const r = await run(name, {}, who);
-      expect(r.ok).toBe(false);
-      if (!r.ok) { expect(r.status).toBe(400); expect(r.body.error).toBe("unknown_tool"); }
+      const e = asErr(r);
+      expect(e.status).toBe(400); expect(e.error).toBe("unknown_tool");
     }
   });
   it("refuses bad input with invalid_args", async () => {
@@ -143,7 +149,7 @@ describe("unknown tool and input validation", () => {
     ] as const) {
       const r = await run(tool, input, who);
       expect(r.ok, JSON.stringify([tool, input])).toBe(false);
-      if (!r.ok) expect(r.body.error).toBe("invalid_args");
+      expect(asErr(r).error).toBe("invalid_args");
     }
   });
   it("accepts the limit bounds and caps the rows", async () => {
@@ -170,12 +176,10 @@ describe("daily cap", () => {
     expect((await run("recent_audit_events", {}, who)).ok).toBe(true);
     expect((await run("recent_audit_events", {}, who)).ok).toBe(true);
     const r = await run("recent_audit_events", {}, who);
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.status).toBe(429);
-      expect(r.body.error).toBe("rate_limited");
-      expect(Date.parse(r.body.reset_at!)).toBeGreaterThan(Date.now());
-    }
+    const e = asErr(r);
+    expect(e.status).toBe(429);
+    expect(e.error).toBe("rate_limited");
+    expect(Date.parse(e.reset_at!)).toBeGreaterThan(Date.now());
     const other = { userId: (await seedUser("admin")).id, role: "admin" };
     expect((await run("recent_audit_events", {}, other)).ok).toBe(true);
   });
@@ -208,7 +212,7 @@ describe("audit row for every call", () => {
     await run("recent_audit_events", { limit: 0 }, who);
     const rows = await aiRows();
     expect(rows.map((r) => [r.target_id, r.result])).toEqual([
-      ["recent_audit_events", "denied"], ["editorial_queue_summary", "success"], ["nope", "denied"], ["recent_audit_events", "denied"], ["recent_audit_events", "denied"],
+      ["recent_audit_events", "denied"], ["editorial_queue_summary", "success"], ["unknown_tool", "denied"], ["recent_audit_events", "denied"], ["recent_audit_events", "denied"],
     ]);
     for (const r of rows) {
       expect(r.source).toBe("ai");
@@ -216,6 +220,96 @@ describe("audit row for every call", () => {
     }
     expect(ok.ok && JSON.parse(rows[1].detail_json).ai_run_id).toBe(ok.ok && ok.body.ai_run_id);
     expect(rows.map((r) => JSON.parse(r.detail_json).error)).toEqual(["ai_disabled", undefined, "unknown_tool", "forbidden", "invalid_args"]);
+  });
+});
+
+describe("unknown tool audit target", () => {
+  it("stores the fixed name unknown_tool as target and the typed name (cut to 64) in the detail", async () => {
+    const who = await asAdmin();
+    await enable();
+    const typed = "x".repeat(100);
+    await run(typed, {}, who);
+    await run(42, {}, who);
+    const rows = await aiRows();
+    expect(rows.map((r) => r.target_id)).toEqual(["unknown_tool", "unknown_tool"]);
+    expect(JSON.parse(rows[0].detail_json)).toMatchObject({ error: "unknown_tool", typed: "x".repeat(64) });
+    expect(JSON.parse(rows[1].detail_json).typed).toBe("[number]");
+  });
+});
+
+describe("failures answer 500 with a failed tool call", () => {
+  it("a throwing handler: 500, status failed, no result, one audit row, error text only in the log", async () => {
+    const who = await asAdmin();
+    await enable();
+    await db().prepare("DROP TABLE content_items").run();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await run("editorial_queue_summary", {}, who);
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.status).toBe(500);
+        const b = r.body as { tool_call: { status: string; result: unknown; tool: string }; message: string };
+        expect(b.tool_call).toMatchObject({ status: "failed", result: null, tool: "editorial_queue_summary" });
+        expect(b.message).toMatch(/[\u0600-\u06FF]/);
+        expect(JSON.stringify(r.body)).not.toMatch(/content_items|no such table/i);
+        expect(JSON.stringify(r.body)).not.toContain("ai_disabled");
+      }
+      expect(log).toHaveBeenCalled();
+    } finally { log.mockRestore(); }
+    const rows = await aiRows();
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({ result: "failed", target_id: "editorial_queue_summary", source: "ai" });
+    expect((await post({ tool: "editorial_queue_summary" })).status).toBe(500);
+  });
+  it("a failing audit write: 500 and no result is returned", async () => {
+    const who = await asAdmin();
+    await enable();
+    await db().prepare("CREATE TRIGGER test_ai_audit_down BEFORE INSERT ON audit_events WHEN NEW.action='AI_TOOL_CALL' AND NEW.result='success' BEGIN SELECT RAISE(ABORT, 'AUDIT_DOWN'); END").run();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await run("editorial_queue_summary", {}, who);
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.status).toBe(500);
+        expect((r.body as { tool_call: { status: string; result: unknown } }).tool_call).toMatchObject({ status: "failed", result: null });
+        expect(JSON.stringify(r.body)).not.toContain("by_status");
+      }
+    } finally { log.mockRestore(); }
+    expect((await aiRows()).some((x) => x.result === "success")).toBe(false);
+  });
+});
+
+describe("parallel calls at the cap", () => {
+  it("stay within the cap plus the audit retry bound, and the next call is refused", async () => {
+    const who = await asAdmin();
+    await enable();
+    setEnv("ADMIN_AI_DAILY_CALL_CAP", "3");
+    const MAX_TRIES = 5; // lib/audit.ts: parallel audit writers retry at most this many times, so at most this many can succeed
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const rs = await Promise.all(Array.from({ length: 8 }, () => run("editorial_queue_summary", {}, who)));
+      const ran = rs.filter((r) => r.ok).length;
+      expect(ran).toBeGreaterThanOrEqual(3);
+      expect(ran).toBeLessThanOrEqual(Math.max(3, MAX_TRIES));
+      expect(rs.every((r) => r.ok || [429, 500].includes(r.status))).toBe(true);
+      const next = await run("editorial_queue_summary", {}, who);
+      expect(next.ok).toBe(false);
+      if (!next.ok) expect(next.status).toBe(429);
+    } finally { log.mockRestore(); }
+  });
+});
+
+describe("route errors carry a request_id", () => {
+  it("403, BAD_ORIGIN and INVALID_INPUT answers", async () => {
+    const id = /^[0-9a-f-]{36}$/;
+    const denied = await GET(call("GET", "/api/admin/ai/tools"));
+    expect((await denied.json()).request_id).toMatch(id);
+    await signIn("admin");
+    await enable();
+    const origin = await post({ tool: "recent_audit_events" }, EVIL);
+    expect(await origin.json()).toMatchObject({ error: "BAD_ORIGIN", request_id: expect.stringMatching(id) });
+    const bad = await post({ nottool: 1 });
+    expect(await bad.json()).toMatchObject({ error: "INVALID_INPUT", request_id: expect.stringMatching(id) });
   });
 });
 
