@@ -133,6 +133,9 @@ describe("GET /api/admin/engines", () => {
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
-    expect((await res.json()).engines.map((e: { name: string }) => e.name)).toEqual(["content", "permissions"]);
+    const body = await res.json();
+    expect(body.engines.map((e: { name: string }) => e.name)).toEqual(["content", "permissions"]);
+    expect(Object.keys(body).sort()).toEqual(["engines", "generated_at"]);
+    expect(new Date(body.generated_at).toISOString()).toBe(body.generated_at);
   });
 });

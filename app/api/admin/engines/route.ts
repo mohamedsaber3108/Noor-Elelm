@@ -21,5 +21,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "ADMIN_ACCESS_REQUIRED" }, { status: 403, headers: NO_STORE });
   }
   initEngines();
-  return NextResponse.json({ engines: status() }, { headers: NO_STORE });
+  return NextResponse.json({ engines: status(), generated_at: new Date().toISOString() }, { headers: NO_STORE });
 }
