@@ -194,7 +194,7 @@ describe("module registry", () => {
 describe("GET /api/settings (public)", () => {
   it("needs no session and returns only site.* and feature.* keys", async () => {
     const j = await (await publicGet()).json();
-    expect(Object.keys(j.settings).sort()).toEqual([...SETTING_KEYS].sort());
+    expect(Object.keys(j.settings).sort()).toEqual([...SETTING_KEYS].filter((k) => /^(site|feature)\./.test(k)).sort());
     for (const k of Object.keys(j.settings)) expect(/^(site|feature)\./.test(k)).toBe(true);
     expect(JSON.stringify(j)).not.toMatch(/updatedBy|updated_by|reason/);
   });
