@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     csvRow(EXPORT_COLUMNS),
     ...out.map((r) => csvRow([
       r.id, r.email, r.name, r.role, r.suspended_at != null ? "suspended" : "active", r.email_verified_at != null ? "yes" : "no",
-      r.created_at, r.last_login_at, String(r.coins),
+      r.created_at, r.last_login_at, r.coins,
     ])),
   ]);
   const day = new Date().toISOString().slice(0, 10);

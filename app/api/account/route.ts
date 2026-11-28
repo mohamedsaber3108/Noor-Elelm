@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { AUDIT_UNAVAILABLE, auditStatement, runAudited } from "@/lib/audit";
+import { eraseUser } from "@/lib/erase-user";
 import {
   SESSION_COOKIE, clientIp, createSession, getCurrentUser, hashPassword, isHttps, rateLimit, sameOrigin, sessionCookieOptions, verifyPassword,
 } from "@/app/auth";
@@ -72,20 +73,8 @@ export async function DELETE(req: NextRequest) {
   }
   const id = u.userId;
   const db = env.DB;
-  const done = await runAudited(db, async () => [
-    db.prepare("DELETE FROM sessions WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM user_mfa WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM mfa_recovery_codes WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM auth_tokens WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM bookmarks WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM progress WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM quiz_served WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM quiz_attempts WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM point_ledger WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM redemptions WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM users WHERE id=?").bind(id),
-    await auditStatement(db, { actorId: "system", actorRole: "system", action: "ACCOUNT_DELETED", targetId: id, source: clientIp(req) }),
-  ]);
+  // The erase batch lives in lib/erase-user.ts (N-18c), shared with the admin delete action.
+  const done = await eraseUser(db, id, { actorId: "system", actorRole: "system", source: clientIp(req) });
   if (!done) return err(AUDIT_UNAVAILABLE, 503);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(isSecure(req), 0));

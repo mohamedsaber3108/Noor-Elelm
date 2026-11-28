@@ -6,7 +6,7 @@ import { AdminExport } from '@/components/admin-export';
 
 type U = { id: string; email: string; name: string; role: string; createdAt: string; lastLoginAt: string | null; coins: number; suspendedAt: number | null; staffNote: string | null };
 type Data = { users: U[]; total: number; page: number; pageSize: number; stats: Record<string, number | Record<string, number>> };
-type Pending = { kind: 'role' | 'suspend' | 'reactivate'; id: string; name: string; role?: string };
+type Pending = { kind: 'role' | 'suspend' | 'reactivate' | 'erase'; id: string; name: string; role?: string; email?: string };
 const labels: [string, string][] = [
   ['users', 'المستخدمون'], ['newUsers7d', 'جدد (٧ أيام)'], ['activeUsers7d', 'نشطون (٧ أيام)'], ['activeSessions', 'جلسات نشطة'],
   ['quizAttempts', 'إجابات'], ['quizCorrect', 'إجابات صحيحة'], ['coinsIssued', 'نقاط ممنوحة'], ['bookmarks', 'مفضلات'],
@@ -19,6 +19,9 @@ const errorText: Record<string, string> = {
   SELF_SUSPEND_REFUSED: 'لا يمكنك إيقاف حسابك بنفسك.',
   ALREADY_SUSPENDED: 'هذا الحساب موقوف بالفعل.',
   NOT_SUSPENDED: 'هذا الحساب غير موقوف.',
+  SELF_ERASE_REFUSED: 'لا يمكنك حذف حسابك من هنا. استخدم صفحة حسابك.',
+  ADMIN_ERASE_REFUSED: 'لا يمكن حذف حساب مدير. غيّر دوره أولًا.',
+  EMAIL_MISMATCH: 'البريد المكتوب لا يطابق بريد المستخدم.',
   INVALID_NOTE: 'الملاحظة نص عادي حتى ١٠٠٠ حرف، بلا وسوم أو رموز تحكم.',
   STEP_UP_REQUIRED: 'اكتب كلمة المرور الخاصة بك للتأكيد.',
   STEP_UP_FAILED: 'كلمة المرور غير صحيحة.',
@@ -26,7 +29,7 @@ const errorText: Record<string, string> = {
   RATE_LIMITED: 'محاولات كثيرة. انتظر ١٥ دقيقة ثم حاول مرة أخرى.',
   REQUEST_PENDING: 'يوجد طلب ترقية معلّق لهذا المستخدم.',
 };
-const formTitle: Record<Pending['kind'], string> = { role: 'تأكيد تغيير الدور', suspend: 'تأكيد إيقاف الحساب', reactivate: 'تأكيد إعادة تفعيل الحساب' };
+const formTitle: Record<Pending['kind'], string> = { role: 'تأكيد تغيير الدور', suspend: 'تأكيد إيقاف الحساب', reactivate: 'تأكيد إعادة تفعيل الحساب', erase: 'تأكيد حذف الحساب نهائيًا' };
 
 export function AdminUsers() {
   const [data, setData] = useState<Data | null>(null), [state, setState] = useState<'loading' | 'denied' | 'ok' | 'error'>('loading');
@@ -35,6 +38,7 @@ export function AdminUsers() {
   const selects = useRef<Record<string, HTMLSelectElement | null>>({});
   const suspendButtons = useRef<Record<string, HTMLButtonElement | null>>({});
   const [reqTick, setReqTick] = useState(0);
+  const [typedEmail, setTypedEmail] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -54,7 +58,7 @@ export function AdminUsers() {
     return r.ok;
   }
 
-  function open(p: Pending) { setPending(p); setPw(''); setWhy(''); setMsg(''); setFormErr(''); }
+  function open(p: Pending) { setPending(p); setPw(''); setWhy(''); setMsg(''); setFormErr(''); setTypedEmail(''); }
   function closeForm(p: Pending) {
     setPending(null); setPw(''); setWhy(''); setFormErr('');
     requestAnimationFrame(() => (p.kind === 'role' ? selects.current[p.id] : suspendButtons.current[p.id])?.focus());
@@ -66,6 +70,7 @@ export function AdminUsers() {
     setSending(true); setFormErr('');
     const body = pending.kind === 'role'
       ? { id: pending.id, role: pending.role, password: pw, reason: why }
+      : pending.kind === 'erase' ? { id: pending.id, erase: true, confirmEmail: typedEmail, password: pw, reason: why }
       : { id: pending.id, suspend: pending.kind === 'suspend', password: pw, reason: why };
     try {
       const r = await fetch('/api/admin/users', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -74,6 +79,7 @@ export function AdminUsers() {
       if (r.ok) {
         const done = pending.kind === 'role'
           ? (r.status === 202 ? 'أُرسل طلب الترقية إلى مدير. يحتاج موافقة مدير آخر.' : 'تم تحديث الدور.')
+          : pending.kind === 'erase' ? 'تم حذف الحساب وبياناته نهائيًا.'
           : pending.kind === 'suspend' ? 'تم إيقاف الحساب وإنهاء جلساته.' : 'تمت إعادة تفعيل الحساب.';
         setMsg(done); setMsgErr(false); closeForm(pending); load(); setReqTick(t => t + 1);
       } else setFormErr((d.error && errorText[d.error]) || 'تعذر تنفيذ العملية.');
@@ -98,11 +104,12 @@ export function AdminUsers() {
       <h2 id="stepup-title">{formTitle[pending.kind]}</h2>
       <p><bdi>{pending.name}</bdi>{pending.kind === 'role' && <>: <strong>{roleNames[pending.role ?? ''] || pending.role}</strong></>}</p>
       {pending.kind === 'suspend' && <p>سيُنهى كل دخول لهذا الحساب، ولن يستطيع تسجيل الدخول حتى يُعاد تفعيل الحساب.</p>}
+      {pending.kind === 'erase' && <><p>سيُحذف الحساب وكل بيانات التعلّم نهائيًا، ولا يمكن التراجع. اكتب بريد المستخدم للتأكيد.</p><label>بريد المستخدم<input type="email" dir="ltr" required maxLength={320} autoComplete="off" value={typedEmail} onChange={e => setTypedEmail(e.target.value)} /></label></>}
       <label>كلمة المرور الخاصة بك<input type="password" autoComplete="current-password" required maxLength={200} value={pw} onChange={e => setPw(e.target.value)} aria-describedby="stepup-error" autoFocus /></label>
       <p id="stepup-error" role="alert" className={formErr ? 'error-note' : undefined}>{formErr}</p>
       <label>السبب (١٠ إلى ٣٠٠ حرف)<textarea required minLength={10} maxLength={300} rows={3} value={why} onChange={e => setWhy(e.target.value)} aria-describedby="stepup-count" /></label>
       <small id="stepup-count">{why.trim().length.toLocaleString('ar-EG')} / ٣٠٠</small>
-      <button className="btn-primary" disabled={sending || !pw || why.trim().length < 10}>{sending ? 'جار الإرسال…' : 'تأكيد'}</button> <button type="button" className="btn-outline" onClick={() => closeForm(pending)}>إلغاء</button>
+      <button className="btn-primary" disabled={sending || !pw || why.trim().length < 10 || (pending.kind === 'erase' && typedEmail.trim().toLowerCase() !== (pending.email ?? '').toLowerCase())}>{sending ? 'جار الإرسال…' : 'تأكيد'}</button> <button type="button" className="btn-outline" onClick={() => closeForm(pending)}>إلغاء</button>
     </form>}
     <AdminRequests refresh={reqTick} onDecided={load} />
     <AdminExport />
@@ -115,6 +122,7 @@ export function AdminUsers() {
         <td>
           <button className="btn-outline" onClick={() => act('DELETE', { id: u.id }, 'تم إنهاء جلسات المستخدم.')}>إنهاء الجلسات</button>
           <button ref={el => { suspendButtons.current[u.id] = el; }} className="btn-outline" aria-label={(u.suspendedAt ? 'إعادة تفعيل حساب ' : 'إيقاف حساب ') + u.name} onClick={() => open({ kind: u.suspendedAt ? 'reactivate' : 'suspend', id: u.id, name: u.name })}>{u.suspendedAt ? 'إعادة التفعيل' : 'إيقاف'}</button>
+          {u.role !== 'admin' && <button className="btn-outline" aria-label={'حذف حساب ' + u.name} onClick={() => open({ kind: 'erase', id: u.id, name: u.name, email: u.email })}>حذف الحساب</button>}
           {u.role !== 'learner' && <button className="btn-outline" aria-label={'إعادة ضبط التحقق بخطوتين لـ ' + u.name} onClick={() => { if (window.confirm('إعادة ضبط التحقق بخطوتين لهذا المستخدم؟ سيُنهى دخوله ويُسجَّل الإجراء.')) act('PUT', { id: u.id, resetMfa: true }, 'تمت إعادة ضبط التحقق بخطوتين.'); }}>إعادة ضبط التحقق</button>}
           <details><summary>{u.staffNote ? 'ملاحظة الفريق' : 'إضافة ملاحظة'}</summary>
             <form onSubmit={e => saveNote(e, u.id)}>

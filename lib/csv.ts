@@ -1,11 +1,11 @@
 /**
  * CSV for spreadsheet export (N-18b), RFC 4180 style: every cell quoted, quotes doubled, rows end with CRLF.
- * A cell that starts with = + - @ tab or carriage return gets a leading apostrophe, so a spreadsheet shows it
+ * A TEXT cell that starts with = + - @ tab or carriage return gets a leading apostrophe, so a spreadsheet shows it
  * as text and never runs it as a formula (CSV injection).
  */
 export function csvCell(v: string | number | null | undefined): string {
   let s = v == null ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
