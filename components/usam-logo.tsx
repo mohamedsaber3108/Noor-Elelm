@@ -15,5 +15,5 @@ export function logoSize(variant: UsamLogoVariant, height: number) {
 export function UsamLogo({ variant = "nav", height = 36 }: { variant?: UsamLogoVariant; height?: number }) {
   const { width } = logoSize(variant, height);
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className="usam-logo" src={LOGOS[variant].src} alt="USAM" width={width} height={height} decoding="async" />;
+  return <img className={"usam-logo usam-logo-" + variant} src={LOGOS[variant].src} alt="USAM" width={width} height={height} decoding="async" />;
 }
