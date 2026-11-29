@@ -201,8 +201,13 @@ describe("count of affected rows before and after a bulk or destructive action",
     expect(list.users.find((u: { id: string }) => u.id === t.id).activeSessions).toBe(2);
     const res = await usersDelete(call("DELETE", "/api/admin/users", { id: t.id }));
     expect(res.status).toBe(200);
-    expect(res.headers.get("X-Sessions-Ended")).toBe("3"); // every session row of that user ends, expired ones too
-    expect(JSON.parse((await db().prepare("SELECT detail_json FROM audit_events WHERE action='SESSIONS_REVOKED'").first<{ detail_json: string }>())!.detail_json)).toMatchObject({ sessions: 3 });
+    // shown count (activeSessions in the list) = X-Sessions-Ended = audit sessions_ended; the expired row is removed too but counted apart
+    expect(res.headers.get("X-Sessions-Ended")).toBe("2");
+    const detail = JSON.parse((await db().prepare("SELECT detail_json FROM audit_events WHERE action='SESSIONS_REVOKED'").first<{ detail_json: string }>())!.detail_json);
+    expect(detail).toMatchObject({ sessions_ended: 2, expired_removed: 1 });
+    expect(Number(res.headers.get("X-Sessions-Ended"))).toBe(list.users.find((u: { id: string }) => u.id === t.id).activeSessions);
+    expect(detail.sessions_ended).toBe(Number(res.headers.get("X-Sessions-Ended")));
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE user_id=?", t.id)).toBe(0); // all three rows are gone
   });
   it("the pages show the count before the action (source check)", async () => {
     const { readFileSync } = await import("node:fs");

@@ -146,11 +146,16 @@ export async function DELETE(req: NextRequest) {
   if (!db) return err("DATABASE_UNAVAILABLE", 503);
   const parsed = z.object({ id: z.string().min(1).max(64) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return err("INVALID_INPUT", 400);
-  // U3-04: the count of sessions that end is returned (header X-Sessions-Ended) and written in the audit row.
-  const ended = Number((await db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id=?").bind(parsed.data.id).first<{ n: number }>())?.n ?? 0);
+  // U3-04: the number shown in the confirm box, the header X-Sessions-Ended and the audit count are the same: sessions a person could
+  // still use (expires_at in the future, the count the list shows as activeSessions). Every row of the user is deleted, expired ones too;
+  // those are reported apart as expired_removed.
+  const now = Date.now();
+  const counts = await db.prepare("SELECT COALESCE(SUM(CASE WHEN expires_at>? THEN 1 ELSE 0 END),0) AS active, COUNT(*) AS total FROM sessions WHERE user_id=?")
+    .bind(now, parsed.data.id).first<{ active: number; total: number }>();
+  const ended = Number(counts?.active ?? 0), expiredRemoved = Number(counts?.total ?? 0) - ended;
   const done = await runAudited(db, async () => [
     db.prepare("DELETE FROM sessions WHERE user_id=?").bind(parsed.data.id),
-    await auditStatement(db, { actorId: admin.userId, actorRole: admin.role, action: "SESSIONS_REVOKED", targetId: parsed.data.id, detail: { sessions: ended }, source: clientIp(req) }),
+    await auditStatement(db, { actorId: admin.userId, actorRole: admin.role, action: "SESSIONS_REVOKED", targetId: parsed.data.id, detail: { sessions_ended: ended, expired_removed: expiredRemoved }, source: clientIp(req) }),
   ]);
   if (!done) return err(AUDIT_UNAVAILABLE, 503);
   return NextResponse.json({ ok: true }, { headers: { "X-Sessions-Ended": String(ended) } });
