@@ -1,5 +1,6 @@
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
+import { sensitiveHeaders } from "../lib/response-headers";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 import { requestIdFrom, runWithRequestId, withRequestIdInError } from "../lib/request-id";
 
@@ -70,6 +71,8 @@ const worker = {
       // Report-only unless CSP_MODE=enforce. No report endpoint exists: violations show in the browser console only.
       const enforce = String((env as unknown as Record<string, unknown>).CSP_MODE || "").toLowerCase() === "enforce";
       out.headers.set(enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", CSP);
+      // Private responses are never cached by a shared cache; admin and account pages carry noindex (lib/response-headers.ts).
+      sensitiveHeaders(out.headers, new URL(request.url).pathname);
       return out;
     }));
   },
