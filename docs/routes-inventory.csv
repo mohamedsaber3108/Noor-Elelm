@@ -4,6 +4,7 @@ path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limi
 /api/admin/ai/tools,api,GET|POST,app/api/admin/ai/tools/route.ts,admin,isAdmin + per-tool permission (lib/admin-ai/run.ts),y,y,y,GET lists tools the role may use; POST runs one read tool; off by default (admin.ai_enabled); daily cap per admin; every call audited as AI_TOOL_CALL; denied calls audited
 /api/admin/audit,api,GET,app/api/admin/audit/route.ts,admin,isAdmin,y,-,n,read-only; secret-looking detail keys redacted; denied calls audited
 /api/admin/audit/verify,api,GET,app/api/admin/audit/verify/route.ts,admin,isAdmin,y,-,n,read-only check of the audit hash chain; changes nothing; denied calls audited
+/api/admin/content/items,api,GET,app/api/admin/content/items/route.ts,staff,isReviewer,y,-,n,list of content items without body text; filters status and world; denied calls audited
 /api/admin/content,api,GET|PUT,app/api/admin/content/route.ts,staff,isReviewer,y,y,n,PUT edits a draft with a revision check; denied calls audited
 /api/admin/editorial,api,GET,app/api/admin/editorial/route.ts,staff,isReviewer,y,-,n,counts only; denied calls audited
 /api/admin/engines,api,GET,app/api/admin/engines/route.ts,admin,audit.read,y,-,n,engine list and health; denied calls audited
@@ -68,6 +69,7 @@ path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limi
 /admin/settings,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,settings and modules
 /admin/audit,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,audit viewer
 /admin/editorial,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,editorial dashboard
+/admin/content,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,content list; opens the editor with revisions and the AI-assisted declaration; no publish
 /admin/questions,page,GET,components/experience.tsx,staff,quiz.manage,y,-,-,question bank; approve needs quiz.approve (admin)
 /admin/kpis,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,learner KPIs
 /worlds/[slug],page,GET,components/experience.tsx,public,-,n,-,-,slug must be a known world
