@@ -17,9 +17,11 @@ export async function GET(req:NextRequest){
   const u=await getCurrentUser();
   // Draft source prose is restricted to explicitly configured reviewers, even if the Site is later opened to readers.
   const allowed=isReviewer(u);
-  if(!allowed)return NextResponse.json({...safe(row),text:null,restricted:true});
+  // The answer for ?id= depends on who asks (a reviewer gets the draft text), so no cache may keep it and no cache may share it across cookies.
+ const perUser={'Cache-Control':'private, no-store',Vary:'Cookie'};
+ if(!allowed)return NextResponse.json({...safe(row),text:null,restricted:true},{headers:perUser});
   const edited=env.DB?await env.DB.prepare('SELECT title,body,revision,status FROM content_items WHERE id=?').bind(id).first<{title:string;body:string;revision:number;status:string}>():null;
-  return NextResponse.json({...row,sequence:sequence.get(row.id),title:edited?.title||row.title,text:edited?.body||row.text,revision:edited?.revision||0,restricted:false});
+  return NextResponse.json({...row,sequence:sequence.get(row.id),title:edited?.title||row.title,text:edited?.body||row.text,revision:edited?.revision||0,restricted:false},{headers:perUser});
  }
  const world=p.get('world')||'',q=normalizeArabic((p.get('q')||'').slice(0,200)),type=p.get('type')||'';
  const page=Math.min(1000,Math.max(1,Number(p.get('page')||1)||1)),pageSize=24;
