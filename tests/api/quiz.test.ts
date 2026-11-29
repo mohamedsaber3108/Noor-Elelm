@@ -118,13 +118,14 @@ describe("POST /api/quiz/answer", () => {
 });
 
 describe("one coin per question", () => {
-  it("12 parallel answers with one token: exactly 1 accepted, 11 rejected", async () => {
+  it("12 parallel answers with one token: one claims the coin, the other 11 get the first result with coinsAwarded 0 (U3-02)", async () => {
     const u = await signIn("learner");
     const token = await serve(u.id);
     const results = await Promise.all(Array.from({ length: 12 }, () => post({ questionId: q.id, answerKey: q.correct, token })));
-    const codes = results.map((r) => r.status).sort();
-    expect(codes.filter((c) => c === 200)).toHaveLength(1);
-    expect(codes.filter((c) => c === 409)).toHaveLength(11);
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    const bodies = await Promise.all(results.map((r) => r.json()));
+    expect(bodies.filter((b) => b.coinsAwarded === 1)).toHaveLength(1);
+    expect(bodies.filter((b) => b.coinsAwarded === 0)).toHaveLength(11);
     expect(await count("SELECT COUNT(*) AS n FROM quiz_attempts WHERE user_id=?", u.id)).toBe(1);
     expect(await count("SELECT COUNT(*) AS n FROM point_ledger WHERE user_id=?", u.id)).toBe(1);
   });

@@ -85,6 +85,13 @@
       "when": 1795816997739,
       "tag": "0011_user_suspend",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795908461558,
+      "tag": "0012_quiz_attempt_link",
+      "breakpoints": true
     }
   ]
 }

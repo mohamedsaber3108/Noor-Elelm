@@ -1,0 +1,1 @@
+ALTER TABLE `quiz_served` ADD `attempt_id` text;
