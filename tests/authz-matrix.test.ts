@@ -12,6 +12,7 @@ import * as editorial from "@/app/api/admin/editorial/route";
 import * as engines from "@/app/api/admin/engines/route";
 import * as importRoute from "@/app/api/admin/import/route";
 import * as kpis from "@/app/api/admin/kpis/route";
+import * as questions from "@/app/api/admin/questions/route";
 import * as review from "@/app/api/admin/review/route";
 import * as settings from "@/app/api/admin/settings/route";
 import * as users from "@/app/api/admin/users/route";
@@ -86,7 +87,7 @@ describe("routes inventory", () => {
 const MODULES: Record<string, Record<string, unknown>> = {
   "app/api/admin/admin-requests/route.ts": adminRequests, "app/api/admin/ai/tools/route.ts": aiTools, "app/api/admin/audit/route.ts": audit, "app/api/admin/audit/verify/route.ts": auditVerify, "app/api/admin/content/route.ts": content,
   "app/api/admin/editorial/route.ts": editorial, "app/api/admin/engines/route.ts": engines, "app/api/admin/import/route.ts": importRoute,
-  "app/api/admin/kpis/route.ts": kpis, "app/api/admin/review/route.ts": review, "app/api/admin/settings/route.ts": settings,
+  "app/api/admin/kpis/route.ts": kpis, "app/api/admin/questions/route.ts": questions, "app/api/admin/review/route.ts": review, "app/api/admin/settings/route.ts": settings,
   "app/api/admin/users/route.ts": users, "app/api/admin/users/export/route.ts": usersExport, "app/api/admin/visual-queue/route.ts": visualQueue,
 };
 // A body that would be accepted if the guard let it through. The guard must stop it first.
@@ -105,12 +106,16 @@ describe("authorization matrix: admin routes", () => {
     for (const r of adminFiles) expect(MODULES[r.file], r.file).toBeDefined();
     expect(Object.keys(MODULES).sort()).toEqual(adminFiles.map((r) => r.file).sort());
   });
-  /** Exact refusal: status 403 and the code of the guard (admin-level: ADMIN_ACCESS_REQUIRED; staff-level: REVIEWER_ACCESS_REQUIRED). */
+  /**
+   * Exact refusal: status 403 and the code of the guard (admin-level: ADMIN_ACCESS_REQUIRED; staff-level: REVIEWER_ACCESS_REQUIRED).
+   * The question bank is staff-level (editorial roles hold quiz.manage) but its guard answers ADMIN_ACCESS_REQUIRED, so it is listed here.
+   */
+  const CODE_OVERRIDE: Record<string, string> = { "/api/admin/questions": "ADMIN_ACCESS_REQUIRED" };
   const expectDenied = async (who: string, r: Row, m: string) => {
     const res = await hit(r.file, m);
     const label = `${who} ${m} ${r.path}`;
     expect(res.status, label).toBe(403);
-    expect((await res.json()).error, label).toBe(authFor(r, m) === "staff" ? "REVIEWER_ACCESS_REQUIRED" : "ADMIN_ACCESS_REQUIRED");
+    expect((await res.json()).error, label).toBe(CODE_OVERRIDE[r.path] ?? (authFor(r, m) === "staff" ? "REVIEWER_ACCESS_REQUIRED" : "ADMIN_ACCESS_REQUIRED"));
   };
   it("an anonymous caller gets exactly 403 and the guard's code on every method of every admin route", async () => {
     for (const r of adminFiles) for (const m of r.methods.split("|")) await expectDenied("anonymous", r, m);
@@ -135,9 +140,9 @@ describe("authorization matrix: admin routes", () => {
     }
     expect(checked).toBeGreaterThan(10);
   });
-  it("the CSV marks the five reviewer-level files as staff and every other admin file as admin", () => {
+  it("the CSV marks the six staff-level files (five reviewer-guard routes and the question bank) as staff and every other admin file as admin", () => {
     expect(adminFiles.filter((r) => r.auth === "staff").map((r) => r.path).sort()).toEqual([
-      "/api/admin/content", "/api/admin/editorial", "/api/admin/import", "/api/admin/review", "/api/admin/visual-queue",
+      "/api/admin/content", "/api/admin/editorial", "/api/admin/import", "/api/admin/questions", "/api/admin/review", "/api/admin/visual-queue",
     ]);
     expect(adminFiles.filter((r) => r.auth !== "staff").every((r) => r.auth === "admin")).toBe(true);
   });
@@ -168,6 +173,18 @@ describe("authorization matrix: admin routes", () => {
   it("only admin-level routes stay closed to those editorial roles", async () => {
     await signIn("publisher");
     for (const r of adminFiles) if (authFor(r, "GET") === "admin" && r.methods.split("|").includes("GET")) await expectDenied("publisher", r, "GET");
+  });
+  it("question bank approve is admin only: a reviewer gets 403 APPROVE_PERMISSION_REQUIRED, an admin passes the guard", async () => {
+    const body = { id: "nope", action: "approve", digest: "0".repeat(64) };
+    const put = (b: object) => (questions.PUT as unknown as (req: NextRequest) => Promise<Response>)(call("PUT", "/api/admin/questions", b));
+    await signIn("reviewer");
+    const denied = await put(body);
+    expect(denied.status).toBe(403);
+    expect((await denied.json()).error).toBe("APPROVE_PERMISSION_REQUIRED");
+    await signIn("admin");
+    const ok = await put(body);
+    expect(ok.status).toBe(404); // past the guard: the question does not exist
+    expect((await ok.json()).error).toBe("NOT_FOUND");
   });
   it("lib/rbac.ts has no super_admin: the roles are learner, six editorial roles and admin", () => {
     expect([...ROLES].sort()).toEqual(["admin", "fact_checker", "language_editor", "learner", "publisher", "researcher", "reviewer", "scholar"]);

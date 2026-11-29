@@ -3,6 +3,7 @@ import {getCurrentUser,isReviewer} from '@/app/auth';
 import { env } from "cloudflare:workers";
 import { trialQuestions } from "@/lib/quiz-bank";
 import { featureOn } from "@/lib/settings";
+import { approvedQuestions } from "@/lib/question-admin";
 export async function GET(request:NextRequest){
  const db=env.DB;if(!db)return NextResponse.json({error:"DATABASE_UNAVAILABLE"},{status:503});
  if(!await featureOn(db,"feature.game_enabled"))return NextResponse.json({error:"FEATURE_OFF"},{status:503});
@@ -12,7 +13,7 @@ export async function GET(request:NextRequest){
  const level=request.nextUrl.searchParams.get("level")||"سهل";
  const seen=await db.prepare("SELECT DISTINCT question_id FROM quiz_attempts WHERE user_id=?").bind(u.userId).all<{question_id:string}>();
  const ids=new Set(seen.results.map(x=>x.question_id));
- const pool=trialQuestions.filter(q=>q.level===level);
+ const pool=[...trialQuestions,...await approvedQuestions(db)].filter(q=>q.level===level); // trial bank plus APPROVED admin questions only
  const available=pool.filter(q=>!ids.has(q.id));
  const candidates=available.length?available:pool;
  const q=candidates[Math.floor(Math.random()*candidates.length)];
