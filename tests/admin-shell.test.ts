@@ -39,8 +39,11 @@ describe("nav by role", () => {
   it("shows every link to an admin", () => {
     expect(hrefs("admin")).toEqual(ADMIN_NAV.map((i) => i.href));
   });
-  it("has no content link yet (ADM-04 adds it)", () => {
-    expect(ADMIN_NAV.some((i) => i.href === "/admin/content")).toBe(false);
+  it("has the content link (ADM-04), shown to editorial roles and admin, hidden from learners", () => {
+    expect(ADMIN_NAV.find((i) => i.href === "/admin/content")?.permission).toBe("content.edit");
+    expect(hrefs("reviewer")).toContain("/admin/content");
+    expect(hrefs("admin")).toContain("/admin/content");
+    expect(hrefs("learner")).not.toContain("/admin/content");
   });
   it("labels are Arabic only", () => {
     for (const i of ADMIN_NAV) expect(i.label).not.toMatch(/[A-Za-z]/);
