@@ -1,0 +1,13 @@
+# Search engines: keep the admin area, the API and personal pages out of results.
+# This file is a request, not a lock. The real protection is the sign-in and the noindex header (worker/index.ts).
+User-agent: *
+Disallow: /admin
+Disallow: /api
+Disallow: /account
+Disallow: /mfa
+Disallow: /dashboard
+Disallow: /login
+Disallow: /register
+Disallow: /forgot
+Disallow: /reset
+Disallow: /verify-email
