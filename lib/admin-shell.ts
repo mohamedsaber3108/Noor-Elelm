@@ -2,7 +2,7 @@ import { can, type PermissionKey } from "@/lib/rbac";
 
 /**
  * Admin navigation and state texts (NOOR-ADM-01, matrix row A10). Plain TypeScript so tests can import it.
- * Content link: no content admin page exists yet (not in lib/routes.ts), so it is left out. ADM-04 adds it.
+ * Content link: /admin/content (NOOR-ADM-04).
  * Every label is Arabic only.
  */
 export type NavItem = { href: string; label: string; permission: PermissionKey };
@@ -10,6 +10,7 @@ export type NavItem = { href: string; label: string; permission: PermissionKey }
 export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin", label: "نظرة عامة", permission: "review.read" },
   { href: "/admin/editorial", label: "لوحة التحرير", permission: "editorial.read_dashboard" },
+  { href: "/admin/content", label: "المحتوى", permission: "content.edit" },
   { href: "/admin/corrections", label: "البلاغات", permission: "corrections.manage" },
   { href: "/admin/infographics", label: "الإنفوجرافيك", permission: "visuals.read_queue" },
   { href: "/admin/users", label: "المستخدمون", permission: "users.manage" },

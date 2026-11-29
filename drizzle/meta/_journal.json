@@ -92,6 +92,13 @@
       "when": 1795908461558,
       "tag": "0012_quiz_attempt_link",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795910820625,
+      "tag": "0013_content_ai_assisted",
+      "breakpoints": true
     }
   ]
 }
