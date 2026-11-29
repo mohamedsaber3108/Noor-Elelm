@@ -12,7 +12,7 @@ const errorText: Record<string, string> = {
 /** Export the user list as CSV (N-18b): own password and a reason, then the file downloads. */
 export function AdminExport() {
   const [open, setOpen] = useState(false), [pw, setPw] = useState(''), [why, setWhy] = useState('');
-  const [err, setErr] = useState(''), [msg, setMsg] = useState(''), [sending, setSending] = useState(false);
+  const [err, setErr] = useState(''), [msg, setMsg] = useState(''), [sending, setSending] = useState(false), [rows, setRows] = useState<number | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
 
   function close() {
@@ -52,9 +52,15 @@ export function AdminExport() {
     <p>ملف CSV بالبريد والاسم والدور والحالة والنقاط، بلا كلمات مرور ولا ملاحظات الفريق. يحتاج كلمة مرورك وسببًا، ويُسجَّل في سجل التدقيق.</p>
     {msg && <p role="status">{msg}</p>}
     {!open
-      ? <button ref={btn} className="btn-outline" onClick={() => { setOpen(true); setMsg(''); }}>تصدير CSV</button>
+      ? <button ref={btn} className="btn-outline" onClick={() => {
+        setOpen(true); setMsg(''); setRows(null);
+        // U3-04: show how many people the file will hold before the admin confirms. If the count fails to load, no number is shown (never 0).
+        fetch('/api/admin/users?page=1', { cache: 'no-store' }).then(r => r.ok ? r.json() as Promise<{ stats?: { users?: unknown } }> : null)
+          .then(d => setRows(typeof d?.stats?.users === 'number' ? d.stats.users : null)).catch(() => setRows(null));
+      }}>تصدير CSV</button>
       : <form aria-labelledby="export-form-title" onSubmit={submit} onKeyDown={e => { if (e.key === 'Escape') close(); }}>
         <h3 id="export-form-title">تأكيد التصدير</h3>
+        <p role="status">{rows === null ? 'تعذر معرفة عدد المستخدمين الآن. التصدير ما زال ممكنًا.' : 'عدد المستخدمين في الملف: ' + Math.min(rows, 50000).toLocaleString('ar-EG') + (rows > 50000 ? ' (الحد الأقصى)' : '')}</p>
         <label>كلمة المرور الخاصة بك<input type="password" autoComplete="current-password" required maxLength={200} value={pw} onChange={e => setPw(e.target.value)} aria-describedby="export-error" autoFocus /></label>
         <p id="export-error" role="alert" className={err ? 'error-note' : undefined}>{err}</p>
         <label>السبب (١٠ إلى ٣٠٠ حرف)<textarea required minLength={10} maxLength={300} rows={3} value={why} onChange={e => setWhy(e.target.value)} aria-describedby="export-count" /></label>

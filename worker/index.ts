@@ -1,6 +1,7 @@
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
+import { requestIdFrom, runWithRequestId, withRequestIdInError } from "../lib/request-id";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 // shortcut: script-src has 'unsafe-inline' because the server renderer writes inline bootstrap and RSC data
@@ -39,20 +40,28 @@ const worker = {
         },
       };
     }
-    return runWithConnectorBinding(binding, async () => {
+    // One id per request: the proxy's X-Request-Id when it is a safe value, else a new UUID (lib/request-id.ts).
+    const requestId = requestIdFrom(request.headers.get("x-request-id"));
+    return runWithRequestId(requestId, () => runWithConnectorBinding(binding, async () => {
       // Buffer request bodies up front: caps payload size, and guarantees the stream is fully
       // consumed even when a route rejects early (keeps local Miniflare keep-alive connections healthy).
       let req = request;
       if (request.body) {
         const declared = Number(request.headers.get("content-length") || 0);
-        if (declared > MAX_BODY_BYTES) return new Response('{"error":"PAYLOAD_TOO_LARGE"}', { status: 413, headers: { "Content-Type": "application/json" } });
+        if (declared > MAX_BODY_BYTES) return new Response(JSON.stringify({ error: "PAYLOAD_TOO_LARGE", request_id: requestId }), { status: 413, headers: { "Content-Type": "application/json", "X-Request-Id": requestId } });
         const buf = await request.arrayBuffer();
-        if (buf.byteLength > MAX_BODY_BYTES) return new Response('{"error":"PAYLOAD_TOO_LARGE"}', { status: 413, headers: { "Content-Type": "application/json" } });
+        if (buf.byteLength > MAX_BODY_BYTES) return new Response(JSON.stringify({ error: "PAYLOAD_TOO_LARGE", request_id: requestId }), { status: 413, headers: { "Content-Type": "application/json", "X-Request-Id": requestId } });
         req = new Request(request, { body: buf });
       }
-      const res = await handler.fetch(req, env, ctx);
-      if (import.meta.env.DEV) return res;
+      // Error bodies get request_id, every response gets X-Request-Id (also in development).
+      const res = await withRequestIdInError(await handler.fetch(req, env, ctx), requestId);
+      if (import.meta.env.DEV) {
+        const dev = new Response(res.body, res);
+        dev.headers.set("X-Request-Id", requestId);
+        return dev;
+      }
       const out = new Response(res.body, res);
+      out.headers.set("X-Request-Id", requestId);
       out.headers.set("X-Content-Type-Options", "nosniff");
       out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
       out.headers.set("X-Frame-Options", "SAMEORIGIN");
@@ -62,7 +71,7 @@ const worker = {
       const enforce = String((env as unknown as Record<string, unknown>).CSP_MODE || "").toLowerCase() === "enforce";
       out.headers.set(enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", CSP);
       return out;
-    });
+    }));
   },
 };
 

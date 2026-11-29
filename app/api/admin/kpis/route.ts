@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { getCurrentUser, isAdmin } from "@/app/auth";
+import { apiError } from "@/lib/api-error";
 import { auditAdminDenied } from "@/lib/audit-denied";
 import { computeLearnerKpis } from "@/lib/learner-kpis";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NO_STORE });
+const err = (error: string, status: number) => apiError(error, status, {}, NO_STORE);
 
 /**
  * GET: learner KPIs (NOOR-ADM-02). Admin with a verified MFA session only (same check as the audit and users routes,

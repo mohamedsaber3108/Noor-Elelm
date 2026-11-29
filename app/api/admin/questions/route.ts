@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { clientIp, getCurrentUser, sameOrigin } from "@/app/auth";
+import { apiError } from "@/lib/api-error";
 import { auditAdminDenied } from "@/lib/audit-denied";
 import { LEVELS, STATUSES, approveQuestion, createQuestion, editQuestion, fieldsSchema, listQuestions, retireQuestion } from "@/lib/question-admin";
 import { can } from "@/lib/rbac";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const ROUTE = "/api/admin/questions";
-const err = (error: string, status: number, extra: object = {}) => NextResponse.json({ error, ...extra }, { status, headers: NO_STORE });
+const err = (error: string, status: number, extra: object = {}) => apiError(error, status, extra as Record<string, unknown>, NO_STORE);
 
 /**
  * Question bank admin (NOOR-ADM-03). Staff with quiz.manage and a verified MFA session (getCurrentUser treats an unverified

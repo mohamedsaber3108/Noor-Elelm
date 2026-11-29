@@ -8,6 +8,7 @@
  * shortcut: one writer wins per seq (unique index); the losers retry (see MAX_TRIES), then the caller answers 503.
  * Upgrade to a durable-object counter if audit writes ever become hot.
  */
+import { currentRequestId } from "@/lib/request-id";
 
 export const GENESIS = "0".repeat(64);
 export const AUDIT_UNAVAILABLE = "AUDIT_UNAVAILABLE";
@@ -51,8 +52,10 @@ const nowSql = () => new Date().toISOString().slice(0, 19).replace("T", " ");
 
 /** Prepared INSERT for one audit row. Reads the chain tip just before; put the result in the action's batch. */
 export async function auditStatement(db: D1Database, i: AuditInput): Promise<D1PreparedStatement> {
-  const detail = i.detail ?? {};
-  for (const k of Object.keys(detail)) if (SECRET_KEY.test(k)) throw new Error(`AUDIT_DETAIL_KEY_REFUSED:${k}`);
+  for (const k of Object.keys(i.detail ?? {})) if (SECRET_KEY.test(k)) throw new Error(`AUDIT_DETAIL_KEY_REFUSED:${k}`);
+  // NOOR-U3-06: every row of a request carries that request's id (in the detail, so it is inside the hash chain; no new column).
+  const rid = currentRequestId();
+  const detail = rid ? { ...(i.detail ?? {}), request_id: rid } : (i.detail ?? {});
   const tip = await db.prepare("SELECT seq,hash FROM audit_events WHERE seq IS NOT NULL ORDER BY seq DESC LIMIT 1").first<{ seq: number; hash: string }>();
   const row: Chained = {
     seq: (tip?.seq ?? 0) + 1, prev_hash: tip?.hash ?? GENESIS, actor_id: i.actorId, actor_role: i.actorRole ?? null,
