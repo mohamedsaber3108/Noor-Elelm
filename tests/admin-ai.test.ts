@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/ai/tools/route";
 import { TOOLS, publicTool, rbacKey } from "@/lib/admin-ai/registry";
-import { run, toolsFor, type RunResult } from "@/lib/admin-ai/run";
+import { dailyCap, run, toolsFor, type RunResult } from "@/lib/admin-ai/run";
 import { CATALOGUE } from "@/lib/rbac";
-import { EVIL, call, db, seedUser, setEnv, signIn } from "./helpers";
+import { EVIL, call, count, db, seedUser, setEnv, signIn } from "./helpers";
 
 const contract = JSON.parse(readFileSync(new URL("../docs/ADMIN_AI_CONTRACT.json", import.meta.url), "utf8"));
 const toolDef = contract.$defs.tool;
@@ -26,8 +26,10 @@ beforeEach(() => {
 });
 
 describe("registry entries match the contract", () => {
-  it("has every required key, no extra key, and read-level values", () => {
-    expect(TOOLS.map((t) => t.name)).toEqual(["list_admin_requests", "editorial_queue_summary", "recent_audit_events"]);
+  it("has every required key, no extra key, and the values the contract requires for its kind", () => {
+    expect(TOOLS.map((t) => t.name)).toEqual(["list_admin_requests", "editorial_queue_summary", "list_audit_events", "draft_editorial_note", "assign_admin_request"]);
+    // the contract's own starter name for the audit tool is used (it was recent_audit_events before ADM-AI-02)
+    expect(contract.readToolsPhase1.tools.map((t: { name: string }) => t.name)).toContain("list_audit_events");
     for (const t of TOOLS) {
       const e = publicTool(t) as unknown as Record<string, unknown>;
       for (const k of toolDef.required) expect(e, `${t.name}.${k}`).toHaveProperty(k);
@@ -35,29 +37,33 @@ describe("registry entries match the contract", () => {
       expect(e.name).toMatch(new RegExp(contract.$defs.toolName.pattern));
       expect((e.description as string).length).toBeGreaterThan(0);
       expect((e.description as string).length).toBeLessThanOrEqual(300);
-      expect(e.kind).toBe("read");
-      expect(e.needs_confirm).toBe(false);
-      expect(e.needs_step_up).toBe(false);
-      expect(e.phase).toBe("ADM-AI-01");
+      // contract allOf: read = no confirm, no step-up, ADM-AI-01; write = confirm, ADM-AI-02 (write needs no step-up in riskLevels)
+      if (e.kind === "read") { expect(e.needs_confirm).toBe(false); expect(e.needs_step_up).toBe(false); expect(e.phase).toBe("ADM-AI-01"); }
+      else { expect(e.kind).toBe("write"); expect(e.needs_confirm).toBe(true); expect(e.needs_step_up).toBe(contract.riskLevels.write.stepUp); expect(e.phase).toBe("ADM-AI-02"); }
       expect(e.required_permission).toMatch(/^[a-z_]+:[a-z_]+$/);
       expect(e.max_rows as number).toBeGreaterThanOrEqual(1);
       expect(e.max_rows as number).toBeLessThanOrEqual(50);
       expect((e.input_schema as { additionalProperties: unknown }).additionalProperties).toBe(false);
       expect((e.output_schema as { type: unknown }).type).toBe("object");
       expect(Object.keys(CATALOGUE)).toContain(rbacKey(e.required_permission as string));
-      expect(e).not.toHaveProperty("handler");
-      expect(e).not.toHaveProperty("validator");
+      for (const k of ["handler", "validator", "preview", "effects"]) expect(e).not.toHaveProperty(k);
     }
   });
-  it("offers no write, money or destructive tool", () => {
-    expect(TOOLS.every((t) => t.kind === "read")).toBe(true);
+  it("offers exactly two write tools and no money or destructive tool, and no tool that publishes", () => {
+    expect(TOOLS.filter((t) => t.kind === "write").map((t) => t.name)).toEqual(["draft_editorial_note", "assign_admin_request"]);
+    expect(TOOLS.some((t) => t.kind === "money" || t.kind === "destructive")).toBe(false);
+    expect(TOOLS.some((t) => /publish|release/i.test(t.name))).toBe(false);
+    for (const t of TOOLS) {
+      if (t.kind === "write") { expect(t.preview).toBeTypeOf("function"); expect(t.effects).toBeTypeOf("function"); expect(t.handler).toBeUndefined(); }
+      else { expect(t.handler).toBeTypeOf("function"); expect(t.preview).toBeUndefined(); expect(t.effects).toBeUndefined(); }
+    }
   });
 });
 
 describe("kill switch", () => {
   it("is off by default: refuses with 503 and writes a denied audit row", async () => {
     const who = await asAdmin();
-    const r = await run("recent_audit_events", {}, who);
+    const r = await run("list_audit_events", {}, who);
     const e = asErr(r);
     expect(e.status).toBe(503); expect(e.error).toBe("ai_disabled"); expect(e.message).toMatch(/[\u0600-\u06FF]/);
     const rows = await aiRows();
@@ -67,17 +73,17 @@ describe("kill switch", () => {
   it("the ADMIN_AI_ENABLED env value turns it off even when the setting is on, and an unreadable value is off", async () => {
     const who = await asAdmin();
     await enable();
-    expect((await run("recent_audit_events", {}, who)).ok).toBe(true);
+    expect((await run("list_audit_events", {}, who)).ok).toBe(true);
     for (const v of ["0", "false", "maybe", ""]) {
       setEnv("ADMIN_AI_ENABLED", v);
-      expect((await run("recent_audit_events", {}, who)).ok, v).toBe(false);
+      expect((await run("list_audit_events", {}, who)).ok, v).toBe(false);
     }
     setEnv("ADMIN_AI_ENABLED", "true");
-    expect((await run("recent_audit_events", {}, who)).ok).toBe(true);
+    expect((await run("list_audit_events", {}, who)).ok).toBe(true);
   });
   it("the route answers 503 while it is off", async () => {
     await signIn("admin");
-    const res = await post({ tool: "recent_audit_events" });
+    const res = await post({ tool: "list_audit_events" });
     expect(res.status).toBe(503);
     expect((await res.json()).error).toBe("ai_disabled");
   });
@@ -88,14 +94,14 @@ describe("permissions and the tool list", () => {
     await enable();
     const reviewer = { userId: (await seedUser("reviewer")).id, role: "reviewer" };
     const learner = { userId: (await seedUser("learner")).id, role: "learner" };
-    for (const name of ["recent_audit_events", "list_admin_requests"]) {
+    for (const name of ["list_audit_events", "list_admin_requests"]) {
       const r = await run(name, {}, reviewer);
       const e = asErr(r);
       expect(e.status, name).toBe(403); expect(e.error).toBe("forbidden");
     }
     expect((await run("editorial_queue_summary", {}, reviewer)).ok).toBe(true);
     for (const t of TOOLS) expect((await run(t.name, {}, learner)).ok, t.name).toBe(false);
-    expect(toolsFor("reviewer").map((t) => t.name)).toEqual(["editorial_queue_summary"]);
+    expect(toolsFor("reviewer").map((t) => t.name)).toEqual(["editorial_queue_summary", "draft_editorial_note"]); // read + content.edit; no users or audit tools
     expect(toolsFor("learner")).toEqual([]);
     expect(toolsFor("admin").map((t) => t.name)).toEqual(TOOLS.map((t) => t.name));
   });
@@ -106,7 +112,7 @@ describe("permissions and the tool list", () => {
     expect(ok.headers.get("Cache-Control")).toBe("no-store");
     const j = await ok.json();
     expect(Object.keys(j).sort()).toEqual(["tools", "version"]);
-    expect(j.tools.length).toBe(3);
+    expect(j.tools.length).toBe(5);
     expect(JSON.stringify(j)).not.toContain(u.id);
     const r = await signIn("reviewer");
     const no = await GET(call("GET", "/api/admin/ai/tools"));
@@ -116,14 +122,14 @@ describe("permissions and the tool list", () => {
   });
   it("is 403 for no session and for a learner", async () => {
     expect((await GET(call("GET", "/api/admin/ai/tools"))).status).toBe(403);
-    expect((await post({ tool: "recent_audit_events" })).status).toBe(403);
+    expect((await post({ tool: "list_audit_events" })).status).toBe(403);
     await signIn("learner");
-    expect((await post({ tool: "recent_audit_events" })).status).toBe(403);
+    expect((await post({ tool: "list_audit_events" })).status).toBe(403);
   });
   it("POST refuses a cross-origin request", async () => {
     await signIn("admin");
     await enable();
-    const res = await post({ tool: "recent_audit_events" }, EVIL);
+    const res = await post({ tool: "list_audit_events" }, EVIL);
     expect(res.status).toBe(403);
     expect((await res.json()).error).toBe("BAD_ORIGIN");
   });
@@ -143,8 +149,8 @@ describe("unknown tool and input validation", () => {
     const who = await asAdmin();
     await enable();
     for (const [tool, input] of [
-      ["recent_audit_events", { limit: 0 }], ["recent_audit_events", { limit: 51 }], ["recent_audit_events", { limit: "5" }],
-      ["recent_audit_events", { limit: 1.5 }], ["recent_audit_events", { extra: 1 }], ["recent_audit_events", "x"],
+      ["list_audit_events", { limit: 0 }], ["list_audit_events", { limit: 51 }], ["list_audit_events", { limit: "5" }],
+      ["list_audit_events", { limit: 1.5 }], ["list_audit_events", { extra: 1 }], ["list_audit_events", "x"],
       ["list_admin_requests", { limit: -1 }], ["editorial_queue_summary", { status: "DRAFT" }],
     ] as const) {
       const r = await run(tool, input, who);
@@ -155,10 +161,10 @@ describe("unknown tool and input validation", () => {
   it("accepts the limit bounds and caps the rows", async () => {
     const who = await asAdmin();
     await enable();
-    for (let i = 0; i < 3; i++) await run("recent_audit_events", {}, who);
-    const r = await run("recent_audit_events", { limit: 2 }, who);
-    expect(r.ok && (r.body.tool_call.result.events as unknown[]).length).toBe(2);
-    expect((await run("recent_audit_events", { limit: 50 }, who)).ok).toBe(true);
+    for (let i = 0; i < 3; i++) await run("list_audit_events", {}, who);
+    const r = await run("list_audit_events", { limit: 2 }, who);
+    expect(r.ok && r.status === 200 && (r.body.tool_call.result.events as unknown[]).length).toBe(2);
+    expect((await run("list_audit_events", { limit: 50 }, who)).ok).toBe(true);
   });
   it("the route answers 400 for a malformed body", async () => {
     await signIn("admin");
@@ -173,15 +179,15 @@ describe("daily cap", () => {
     const who = await asAdmin();
     await enable();
     setEnv("ADMIN_AI_DAILY_CALL_CAP", "2");
-    expect((await run("recent_audit_events", {}, who)).ok).toBe(true);
-    expect((await run("recent_audit_events", {}, who)).ok).toBe(true);
-    const r = await run("recent_audit_events", {}, who);
+    expect((await run("list_audit_events", {}, who)).ok).toBe(true);
+    expect((await run("list_audit_events", {}, who)).ok).toBe(true);
+    const r = await run("list_audit_events", {}, who);
     const e = asErr(r);
     expect(e.status).toBe(429);
     expect(e.error).toBe("rate_limited");
     expect(Date.parse(e.reset_at!)).toBeGreaterThan(Date.now());
     const other = { userId: (await seedUser("admin")).id, role: "admin" };
-    expect((await run("recent_audit_events", {}, other)).ok).toBe(true);
+    expect((await run("list_audit_events", {}, other)).ok).toBe(true);
   });
   it("the route answers 429", async () => {
     await signIn("admin");
@@ -204,15 +210,15 @@ describe("audit row for every call", () => {
   it("writes one row per call, allowed or refused, with source ai and the run id", async () => {
     const who = await asAdmin();
     const reviewer = { userId: (await seedUser("reviewer")).id, role: "reviewer" };
-    await run("recent_audit_events", {}, who); // off: refused
+    await run("list_audit_events", {}, who); // off: refused
     await enable();
     const ok = await run("editorial_queue_summary", {}, who);
     await run("nope", {}, who);
-    await run("recent_audit_events", {}, reviewer); // forbidden
-    await run("recent_audit_events", { limit: 0 }, who);
+    await run("list_audit_events", {}, reviewer); // forbidden
+    await run("list_audit_events", { limit: 0 }, who);
     const rows = await aiRows();
     expect(rows.map((r) => [r.target_id, r.result])).toEqual([
-      ["recent_audit_events", "denied"], ["editorial_queue_summary", "success"], ["unknown_tool", "denied"], ["recent_audit_events", "denied"], ["recent_audit_events", "denied"],
+      ["list_audit_events", "denied"], ["editorial_queue_summary", "success"], ["unknown_tool", "denied"], ["list_audit_events", "denied"], ["list_audit_events", "denied"],
     ]);
     for (const r of rows) {
       expect(r.source).toBe("ai");
@@ -279,23 +285,48 @@ describe("failures answer 500 with a failed tool call", () => {
   });
 });
 
-describe("parallel calls at the cap", () => {
-  it("stay within the cap plus the audit retry bound, and the next call is refused", async () => {
+describe("parallel calls at the cap (the count and the insert are one statement)", () => {
+  it("5 calls at once with a cap of 2: exactly 2 run and 3 get 429 with a reset time, and only 2 usage rows exist", async () => {
     const who = await asAdmin();
     await enable();
-    setEnv("ADMIN_AI_DAILY_CALL_CAP", "3");
-    const MAX_TRIES = 5; // lib/audit.ts: parallel audit writers retry at most this many times, so at most this many can succeed
+    setEnv("ADMIN_AI_DAILY_CALL_CAP", "2");
+    // 5 calls is the most the audit writer can serve at once (lib/audit.ts MAX_TRIES), so the audit rows are not what limits this test.
+    const rs = await Promise.all(Array.from({ length: 5 }, () => run("editorial_queue_summary", {}, who)));
+    expect(rs.filter((r) => r.ok).length).toBe(2);
+    const refused = rs.filter((r) => !r.ok).map(asErr);
+    expect(refused.map((e) => e.status)).toEqual([429, 429, 429]);
+    for (const e of refused) expect(Date.parse(e.reset_at!)).toBeGreaterThan(Date.now());
+    expect(await count("SELECT COUNT(*) AS n FROM admin_ai_usage WHERE admin_id=?", who.userId)).toBe(2);
+  });
+  it("the cap is shared by reads and proposals, and a failed tool gives its slot back", async () => {
+    const who = await asAdmin();
+    await enable();
+    setEnv("ADMIN_AI_DAILY_CALL_CAP", "1");
+    await db().prepare("DROP TABLE content_items").run();
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const rs = await Promise.all(Array.from({ length: 8 }, () => run("editorial_queue_summary", {}, who)));
-      const ran = rs.filter((r) => r.ok).length;
-      expect(ran).toBeGreaterThanOrEqual(3);
-      expect(ran).toBeLessThanOrEqual(Math.max(3, MAX_TRIES));
-      expect(rs.every((r) => r.ok || [429, 500].includes(r.status))).toBe(true);
-      const next = await run("editorial_queue_summary", {}, who);
-      expect(next.ok).toBe(false);
-      if (!next.ok) expect(next.status).toBe(429);
-    } finally { log.mockRestore(); }
+    try { expect((await run("editorial_queue_summary", {}, who)).status).toBe(500); } finally { log.mockRestore(); }
+    expect(await count("SELECT COUNT(*) AS n FROM admin_ai_usage WHERE admin_id=?", who.userId)).toBe(0); // the failed call kept no slot
+    expect((await run("list_audit_events", {}, who)).ok).toBe(true);
+    expect(asErr(await run("list_admin_requests", {}, who)).status).toBe(429);
+  });
+  it("the contract's 10-minute limit of 30 holds even with a bigger daily cap, and the reset time is when the oldest call leaves the window", async () => {
+    const who = await asAdmin();
+    await enable();
+    setEnv("ADMIN_AI_DAILY_CALL_CAP", "200");
+    const t0 = Date.now();
+    const rows = Array.from({ length: 30 }, (_, i) => db().prepare("INSERT INTO admin_ai_usage(id,admin_id,day,tool,created_at) VALUES(?,?,?,?,?)")
+      .bind("u" + i, who.userId, new Date(t0).toISOString().slice(0, 10), "list_audit_events", t0 - 60_000 + i));
+    await db().batch(rows);
+    const e = asErr(await run("list_audit_events", {}, who, t0));
+    expect(e.status).toBe(429);
+    expect(e.reset_at).toBe(new Date(t0 - 60_000 + 10 * 60 * 1000).toISOString());
+    expect((await run("list_audit_events", {}, who, t0 + 11 * 60 * 1000)).ok).toBe(true); // 11 minutes later the window has moved on
+  });
+  it("the daily cap cannot be set above the contract's 200", () => {
+    setEnv("ADMIN_AI_DAILY_CALL_CAP", "5000");
+    expect(dailyCap()).toBe(200);
+    setEnv("ADMIN_AI_DAILY_CALL_CAP", "0");
+    expect(dailyCap()).toBe(50);
   });
 });
 
@@ -306,7 +337,7 @@ describe("route errors carry a request_id", () => {
     expect((await denied.json()).request_id).toMatch(id);
     await signIn("admin");
     await enable();
-    const origin = await post({ tool: "recent_audit_events" }, EVIL);
+    const origin = await post({ tool: "list_audit_events" }, EVIL);
     expect(await origin.json()).toMatchObject({ error: "BAD_ORIGIN", request_id: expect.stringMatching(id) });
     const bad = await post({ nottool: 1 });
     expect(await bad.json()).toMatchObject({ error: "INVALID_INPUT", request_id: expect.stringMatching(id) });
@@ -326,7 +357,7 @@ describe("no personal data in outputs", () => {
     await db().prepare("INSERT INTO content_items(id,world,slug,title,body,status) VALUES(?,?,?,?,?,?)")
       .bind("c2", "w", "s2", "T2", "B2", "DRAFT").run();
     const out: Record<string, unknown> = {};
-    for (const t of TOOLS) {
+    for (const t of TOOLS.filter((x) => x.kind === "read")) {
       const r = await run(t.name, {}, { userId: admin.id, role: "admin" });
       expect(r.ok, t.name).toBe(true);
       out[t.name] = r.ok ? r.body.tool_call : null;
@@ -335,9 +366,9 @@ describe("no personal data in outputs", () => {
     for (const secret of ["private.person", "private reason", "PRIVATE", "B2", "User admin", "password", "hash"]) expect(text, secret).not.toContain(secret);
     const reqs = (out.list_admin_requests as { result: { requests: Record<string, string>[] } }).result.requests;
     expect(reqs.length).toBe(1);
-    expect(Object.keys(reqs[0]).sort()).toEqual(["created_at", "expires_at", "id", "requested_by", "target_id"]);
+    expect(Object.keys(reqs[0]).sort()).toEqual(["assigned_to", "created_at", "expires_at", "id", "requested_by", "target_id"]);
     expect((out.editorial_queue_summary as { result: unknown }).result).toEqual({ total: 2, by_status: [{ status: "DRAFT", count: 2 }] });
-    const events = (out.recent_audit_events as { result: { events: Record<string, unknown>[] } }).result.events;
+    const events = (out.list_audit_events as { result: { events: Record<string, unknown>[] } }).result.events;
     for (const e of events) expect(Object.keys(e).sort()).toEqual(["action", "actor_id", "at", "result", "seq"]);
     for (const t of Object.values(out) as { source: string }[]) expect(t.source).toMatch(/[\u0600-\u06FF]/);
   });
