@@ -5,7 +5,7 @@ import { AdminExport } from '@/components/admin-export';
 import { AdminShell } from '@/components/admin-shell';
 import { AdminState, AdminStatsTable } from '@/components/admin-state';
 
-type U = { id: string; email: string; name: string; role: string; createdAt: string; lastLoginAt: string | null; coins: number; suspendedAt: number | null; staffNote: string | null };
+type U = { id: string; email: string; name: string; role: string; createdAt: string; lastLoginAt: string | null; coins: number; suspendedAt: number | null; staffNote: string | null; activeSessions?: number };
 type Data = { users: U[]; total: number; page: number; pageSize: number; stats: Record<string, number | Record<string, number>> };
 type Pending = { kind: 'role' | 'suspend' | 'reactivate'; id: string; name: string; role?: string };
 const labels: [string, string][] = [
@@ -118,7 +118,11 @@ export function AdminUsers() {
         <td>{u.suspendedAt ? <strong>موقوف</strong> : 'نشط'}</td>
         <td>{u.coins}</td><td dir="ltr">{u.lastLoginAt?.slice(0, 16) ?? '—'}</td>
         <td>
-          <button className="btn-outline" onClick={() => act('DELETE', { id: u.id }, 'تم إنهاء جلسات المستخدم.')}>إنهاء الجلسات</button>
+          <button className="btn-outline" onClick={() => {
+            // U3-04: the confirmation shows how many sessions will end (the same count goes in the audit row).
+            const n = u.activeSessions;
+            if (window.confirm((typeof n === 'number' ? 'سيُنهى ' + n.toLocaleString('ar-EG') + ' جلسة نشطة لـ ' : 'إنهاء جلسات ') + u.name + '؟ يُسجَّل الإجراء في سجل التدقيق.')) act('DELETE', { id: u.id }, 'تم إنهاء جلسات المستخدم.');
+          }}>إنهاء الجلسات</button>
           <button ref={el => { suspendButtons.current[u.id] = el; }} className="btn-outline" aria-label={(u.suspendedAt ? 'إعادة تفعيل حساب ' : 'إيقاف حساب ') + u.name} onClick={() => open({ kind: u.suspendedAt ? 'reactivate' : 'suspend', id: u.id, name: u.name })}>{u.suspendedAt ? 'إعادة التفعيل' : 'إيقاف'}</button>
           {u.role !== 'learner' && <button className="btn-outline" aria-label={'إعادة ضبط التحقق بخطوتين لـ ' + u.name} onClick={() => { if (window.confirm('إعادة ضبط التحقق بخطوتين لهذا المستخدم؟ سيُنهى دخوله ويُسجَّل الإجراء.')) act('PUT', { id: u.id, resetMfa: true }, 'تمت إعادة ضبط التحقق بخطوتين.'); }}>إعادة ضبط التحقق</button>}
           <details><summary>{u.staffNote ? 'ملاحظة الفريق' : 'إضافة ملاحظة'}</summary>

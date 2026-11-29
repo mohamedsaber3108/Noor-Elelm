@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getCurrentUser, isAdmin, sameOrigin } from "@/app/auth";
+import { apiError } from "@/lib/api-error";
 import { auditAdminDenied } from "@/lib/audit-denied";
 import { stepUp } from "@/lib/step-up";
 import { decideRequest, expireRequests } from "@/lib/admin-requests";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const ROUTE = "/api/admin/admin-requests";
-const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NO_STORE });
+const err = (error: string, status: number) => apiError(error, status, {}, NO_STORE);
 
 async function adminOnly() {
   const u = await getCurrentUser();

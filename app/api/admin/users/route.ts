@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { clientIp, getCurrentUser, isAdmin, sameOrigin } from "@/app/auth";
+import { apiError } from "@/lib/api-error";
 import { AUDIT_UNAVAILABLE, auditStatement, runAudited } from "@/lib/audit";
 import { auditAdminDenied } from "@/lib/audit-denied";
 import { ROLES } from "@/lib/rbac";
@@ -9,7 +10,7 @@ import { stepUp } from "@/lib/step-up";
 import { requestPromotion } from "@/lib/admin-requests";
 import { setStaffNote, setSuspended } from "@/lib/user-admin";
 
-const err = (error: string, status: number) => NextResponse.json({ error }, { status });
+const err = (error: string, status: number) => apiError(error, status);
 const PAGE = 25;
 
 async function adminOnly() {
@@ -29,10 +30,12 @@ export async function GET(req: NextRequest) {
   const [users, total, stats] = await Promise.all([
     db.prepare(
       "SELECT u.id,u.email,u.display_name AS name,u.role,u.created_at AS createdAt,u.last_login_at AS lastLoginAt,u.suspended_at AS suspendedAt,u.staff_note AS staffNote," +
-        "COALESCE((SELECT SUM(delta) FROM point_ledger p WHERE p.user_id=u.id),0) AS coins " +
+        "COALESCE((SELECT SUM(delta) FROM point_ledger p WHERE p.user_id=u.id),0) AS coins, " +
+        // U3-04: the page shows how many sessions "end sessions" will close before the admin confirms.
+        "(SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.expires_at>?5) AS activeSessions " +
         "FROM users u WHERE (?1='' OR lower(u.email) LIKE ?2 ESCAPE '\\' OR lower(u.display_name) LIKE ?2 ESCAPE '\\') " +
         "ORDER BY u.created_at DESC LIMIT ?3 OFFSET ?4",
-    ).bind(q, like, PAGE, (page - 1) * PAGE).all(),
+    ).bind(q, like, PAGE, (page - 1) * PAGE, Date.now()).all(),
     db.prepare("SELECT COUNT(*) AS n FROM users u WHERE (?1='' OR lower(u.email) LIKE ?2 ESCAPE '\\' OR lower(u.display_name) LIKE ?2 ESCAPE '\\')").bind(q, like).first<{ n: number }>(),
     db.batch([
       db.prepare("SELECT COUNT(*) AS n FROM users"),
@@ -143,10 +146,17 @@ export async function DELETE(req: NextRequest) {
   if (!db) return err("DATABASE_UNAVAILABLE", 503);
   const parsed = z.object({ id: z.string().min(1).max(64) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return err("INVALID_INPUT", 400);
+  // U3-04: the number shown in the confirm box, the header X-Sessions-Ended and the audit count are the same: sessions a person could
+  // still use (expires_at in the future, the count the list shows as activeSessions). Every row of the user is deleted, expired ones too;
+  // those are reported apart as expired_removed.
+  const now = Date.now();
+  const counts = await db.prepare("SELECT COALESCE(SUM(CASE WHEN expires_at>? THEN 1 ELSE 0 END),0) AS active, COUNT(*) AS total FROM sessions WHERE user_id=?")
+    .bind(now, parsed.data.id).first<{ active: number; total: number }>();
+  const ended = Number(counts?.active ?? 0), expiredRemoved = Number(counts?.total ?? 0) - ended;
   const done = await runAudited(db, async () => [
     db.prepare("DELETE FROM sessions WHERE user_id=?").bind(parsed.data.id),
-    await auditStatement(db, { actorId: admin.userId, actorRole: admin.role, action: "SESSIONS_REVOKED", targetId: parsed.data.id, detail: {}, source: clientIp(req) }),
+    await auditStatement(db, { actorId: admin.userId, actorRole: admin.role, action: "SESSIONS_REVOKED", targetId: parsed.data.id, detail: { sessions_ended: ended, expired_removed: expiredRemoved }, source: clientIp(req) }),
   ]);
   if (!done) return err(AUDIT_UNAVAILABLE, 503);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: { "X-Sessions-Ended": String(ended) } });
 }
