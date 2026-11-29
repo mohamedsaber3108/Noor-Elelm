@@ -8,7 +8,8 @@ type Item = { id: string; title: string; world: string; status: string; revision
 type Data = { items: Item[]; total: number; page: number; pageSize: number; statuses: string[]; worlds: string[] };
 
 const STATUS: Record<string, string> = { IMPORTED: 'مستورد', NEEDS_SOURCE: 'يحتاج مصدرًا', NEEDS_REVIEW: 'يحتاج مراجعة' };
-const statusLabel = (s: string) => STATUS[s] ?? 'مسودة';
+/** A status with no Arabic name shows its own code, so two different statuses never share a label. */
+const statusLabel = (s: string) => STATUS[s] ?? 'حالة أخرى: ' + s;
 
 /**
  * Content admin (NOOR-ADM-04, matrix A13). The list is read-only here; the text, the AI-assisted declaration, the revision list

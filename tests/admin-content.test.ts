@@ -76,8 +76,30 @@ describe("edit, revisions and the AI-assisted declaration", () => {
     expect((await item("c1"))?.ai_assisted).toBe(1);
     const revs = (await (await open("c1")).json()).revisions as { revision: number; ai_assisted: number }[];
     expect(revs.map((r) => [r.revision, r.ai_assisted])).toEqual([[2, 1], [1, 0]]); // each revision keeps the flag it had
-    await edit({ id: "c1", revision: 3, title: "ج", body: "ج", aiAssisted: false }); // a person may clear it
-    expect((await item("c1"))?.ai_assisted).toBe(0);
+  });
+  it("clearing the AI flag without a text change is refused (400 AI_FLAG_NEEDS_TEXT_CHANGE); with a text change it works and the audit shows aiBefore 1", async () => {
+    await signIn("reviewer");
+    await seed("c1");
+    await edit({ id: "c1", revision: 1, title: "أ", body: "نص أ", aiAssisted: true }); // now revision 2, flag 1
+    const same = await edit({ id: "c1", revision: 2, title: "أ", body: "نص أ", aiAssisted: false }); // text unchanged
+    expect(same.status).toBe(400);
+    expect((await same.json()).error).toBe("AI_FLAG_NEEDS_TEXT_CHANGE");
+    const spaced = await edit({ id: "c1", revision: 2, title: "  أ ", body: "نص أ  ", aiAssisted: false }); // only spaces differ
+    expect(spaced.status).toBe(400);
+    expect(await item("c1")).toMatchObject({ revision: 2, ai_assisted: 1 });
+    expect(await count("SELECT COUNT(*) AS n FROM content_revisions")).toBe(1); // the refused saves made no revision
+    const ok = await edit({ id: "c1", revision: 2, title: "أ", body: "نص أ بعد مراجعة بشرية", aiAssisted: false });
+    expect(ok.status).toBe(200);
+    expect(await item("c1")).toMatchObject({ revision: 3, ai_assisted: 0 });
+    const last = (await db().prepare("SELECT detail_json FROM audit_events WHERE action='CONTENT_EDIT' ORDER BY seq DESC LIMIT 1").first<{ detail_json: string }>())!;
+    expect(JSON.parse(last.detail_json)).toMatchObject({ from: 2, to: 3, aiBefore: 1, aiAfter: 0 });
+  });
+  it("keeping the flag set (true) with the same text is still allowed, and setting it on an unflagged item needs no text change", async () => {
+    await signIn("reviewer");
+    await seed("c1");
+    expect((await edit({ id: "c1", revision: 1, title: "عنوان c1", body: "نص طويل لا يظهر في القائمة", aiAssisted: true })).status).toBe(200);
+    expect((await edit({ id: "c1", revision: 2, title: "عنوان c1", body: "نص طويل لا يظهر في القائمة", aiAssisted: true })).status).toBe(200);
+    expect(await item("c1")).toMatchObject({ revision: 3, ai_assisted: 1 });
   });
   it("restoring a revision restores its flag, and the audit row records the flag", async () => {
     await signIn("reviewer");
@@ -87,8 +109,8 @@ describe("edit, revisions and the AI-assisted declaration", () => {
     expect(await item("c1")).toMatchObject({ revision: 3, title: "عنوان c1", ai_assisted: 0 });
     const rows = (await db().prepare("SELECT action,detail_json FROM audit_events WHERE action IN ('CONTENT_EDIT','CONTENT_RESTORE') ORDER BY seq").all<{ action: string; detail_json: string }>()).results;
     expect(rows.map((r) => r.action)).toEqual(["CONTENT_EDIT", "CONTENT_RESTORE"]);
-    expect(JSON.parse(rows[0].detail_json)).toMatchObject({ from: 1, to: 2, aiAssisted: 1 });
-    expect(JSON.parse(rows[1].detail_json)).toMatchObject({ aiAssisted: 0 });
+    expect(JSON.parse(rows[0].detail_json)).toMatchObject({ from: 1, to: 2, aiBefore: 0, aiAfter: 1 });
+    expect(JSON.parse(rows[1].detail_json)).toMatchObject({ aiBefore: 1, aiAfter: 0 });
   });
   it("a non-boolean aiAssisted is refused with 400 and nothing changes", async () => {
     await signIn("reviewer");
@@ -134,7 +156,10 @@ describe("page and wiring (source checks, no render runner)", () => {
   it("the editor shows the editor name and the AI label per revision, has the declaration checkbox and the scripture rule, and sends no text of its own", () => {
     const ed = read("components/editor-panel.tsx");
     expect(ed).toContain("export const AI_LABEL='بمساعدة الذكاء الاصطناعي");
-    expect(ed).toContain("h.actor_name");
+    expect(ed).toContain("استُبدلت بواسطة: {h.actor_name");
+    expect(ed).not.toContain("عدّلها:");
+    expect(ed).toContain("AI_FLAG_NEEDS_TEXT_CHANGE");
+    expect(read("components/admin-content.tsx")).toContain("'حالة أخرى: ' + s");
     expect(ed).toContain("h.ai_assisted===1");
     expect(ed).toContain("aiAssisted:restoreRevision===undefined?ai:undefined");
     expect(ed).toContain("لا يُكتب نص قرآني أو حديثي بالآلة");

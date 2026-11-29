@@ -136,7 +136,7 @@ describe("authorization matrix: admin routes", () => {
     }
     expect(checked).toBeGreaterThan(10);
   });
-  it("the CSV marks the five reviewer-level files as staff and every other admin file as admin", () => {
+  it("the CSV marks the six reviewer-guard files (content, content/items, editorial, import, review, visual-queue) as staff and every other admin file as admin", () => {
     expect(adminFiles.filter((r) => r.auth === "staff").map((r) => r.path).sort()).toEqual([
       "/api/admin/content", "/api/admin/content/items", "/api/admin/editorial", "/api/admin/import", "/api/admin/review", "/api/admin/visual-queue",
     ]);
