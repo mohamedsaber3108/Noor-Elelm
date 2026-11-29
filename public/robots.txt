@@ -11,3 +11,4 @@ Disallow: /register
 Disallow: /forgot
 Disallow: /reset
 Disallow: /verify-email
+Disallow: /corrections

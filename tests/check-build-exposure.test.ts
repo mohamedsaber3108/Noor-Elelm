@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +64,48 @@ describe("check-build-exposure.mjs", () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("folder not found");
     expect(r.stderr).toContain("Build first");
+  });
+});
+
+describe("run through a symlink, and big files", () => {
+  it("still scans when started through a symlink to the script (a silent exit 0 would be a false pass)", () => {
+    const dirty = fakeBuild({ ...CLEAN, "assets/app.js.map": "{}" });
+    const clean = fakeBuild(CLEAN);
+    const linkDir = mkdtempSync(join(tmpdir(), "noor-link-"));
+    made.push(linkDir);
+    const link = join(linkDir, "check-link.mjs");
+    symlinkSync(SCRIPT, link);
+    const bad = spawnSync(process.execPath, [link, dirty], { encoding: "utf8" });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain("[source-map]");
+    const good = spawnSync(process.execPath, [link, clean], { encoding: "utf8" });
+    expect(good.status).toBe(0);
+    expect(good.stdout).toContain("OK");
+    const missing = spawnSync(process.execPath, [link, join(linkDir, "nope")], { encoding: "utf8" });
+    expect(missing.status).toBe(2);
+  });
+  it("a text file over 8 MB fails and is named, instead of being skipped", () => {
+    const dir = fakeBuild(CLEAN);
+    writeFileSync(join(dir, "assets/huge.js"), Buffer.alloc(8 * 1024 * 1024 + 1, "a"));
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("[oversize-file]");
+    expect(r.stderr).toContain("assets/huge.js");
+    expect(r.stderr).toContain("8 MB");
+  });
+  it("a file of exactly 8 MB is still read and scanned", () => {
+    const dir = fakeBuild(CLEAN);
+    writeFileSync(join(dir, "assets/edge.js"), Buffer.alloc(8 * 1024 * 1024, "a"));
+    expect(run(dir).status).toBe(0);
+    writeFileSync(join(dir, "assets/edge.js"), Buffer.concat([Buffer.alloc(8 * 1024 * 1024 - 20, "a"), Buffer.from(" MFA_SECRET_KEY ")]));
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("[secret-name]");
+  });
+  it("a big binary file (an image) is not read and does not fail the check", () => {
+    const dir = fakeBuild(CLEAN);
+    writeFileSync(join(dir, "assets/photo.png"), Buffer.alloc(9 * 1024 * 1024, 1));
+    expect(run(dir).status).toBe(0);
   });
 });
 

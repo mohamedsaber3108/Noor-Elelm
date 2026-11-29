@@ -5,9 +5,23 @@ import { NOINDEX_PAGE_PREFIXES, PRIVATE_API_PREFIXES, isNoindex, isPrivateApi, s
 // NOOR-U3-03 (U3-35, U3-39): private responses are "private, no-store", admin and personal pages are noindex, robots.txt keeps
 // crawlers out, no upload route exists. The route list comes from docs/routes-inventory.csv.
 // The handler stand-in answers with a PUBLIC cache header, so a pass proves the worker overrides what a route set.
-vi.mock("vinext/server/fetch-handler", () => ({ default: { fetch: async () => new Response("ok", { headers: { "Cache-Control": "public, max-age=30" } }) } }));
+const h = vi.hoisted(() => ({ mode: "plain" as "plain" | "cookies" | "redirect" }));
+vi.mock("vinext/server/fetch-handler", () => ({
+  default: {
+    fetch: async () => {
+      if (h.mode === "cookies") {
+        const headers = new Headers({ "Cache-Control": "public, max-age=30" });
+        headers.append("Set-Cookie", "nai_session=abc; Path=/; HttpOnly; Secure; SameSite=Lax");
+        headers.append("Set-Cookie", "other=1; Path=/");
+        return new Response("ok", { headers });
+      }
+      if (h.mode === "redirect") return new Response(null, { status: 302, headers: { Location: "/login?return_to=%2Fadmin" } });
+      return new Response("ok", { headers: { "Cache-Control": "public, max-age=30" } });
+    },
+  },
+}));
 vi.mock("../lib/connector-context", () => ({ runWithConnectorBinding: (_b: unknown, fn: () => unknown) => fn() }));
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.unstubAllEnvs(); h.mode = "plain"; });
 
 const read = (p: string) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const rows = read("docs/routes-inventory.csv").split("\n").filter((l) => l.trim()).slice(1).map((l) => {
@@ -18,13 +32,13 @@ const apiRows = rows.filter((r) => r.kind === "api");
 const pageRows = rows.filter((r) => r.kind === "page");
 const concrete = (p: string) => p.replace("[action]", "session");
 
-async function headersFor(path: string, method = "GET") {
+async function responseFor(path: string, method = "GET") {
   vi.stubEnv("DEV", false);
   const { default: worker } = await import("../worker/index");
-  const res = await (worker as unknown as { fetch: (r: Request, e: unknown, c: unknown) => Promise<Response> })
+  return (worker as unknown as { fetch: (r: Request, e: unknown, c: unknown) => Promise<Response> })
     .fetch(new Request("https://site.test" + path, { method }), {}, { props: {} });
-  return res.headers;
 }
+const headersFor = async (path: string, method = "GET") => (await responseFor(path, method)).headers;
 
 describe("the shared header helper", () => {
   it("sets private, no-store on private APIs and admin pages, and noindex on APIs and personal pages", () => {
@@ -87,6 +101,76 @@ describe("responses through the worker", () => {
   });
   it("public API data keeps the cache header the route set", async () => {
     for (const p of ["/api/settings", "/api/health", "/api/archive"]) expect((await headersFor(p)).get("cache-control"), p).toBe("public, max-age=30");
+  });
+});
+
+describe("odd paths", () => {
+  it("encoded letters, repeated slashes, capitals and encoded slashes are matched like the plain path", () => {
+    for (const p of ["/%61dmin", "/%61dmin/users", "/%41DMIN", "/ADMIN/users", "//admin", "//api/admin/users", "/api//admin", "/api%2Fadmin/users", "/admin/", "/\\admin"]) {
+      const h = new Headers();
+      sensitiveHeaders(h, p);
+      expect(h.get("X-Robots-Tag"), p).toBe("noindex, nofollow");
+    }
+    for (const p of ["//api/admin/users", "/api//admin", "/api%2Fadmin/users", "/%61pi/me", "/API/ACCOUNT"]) {
+      const h = new Headers({ "Cache-Control": "public, max-age=30" });
+      sensitiveHeaders(h, p);
+      expect(h.get("Cache-Control"), p).toBe("private, no-store");
+    }
+  });
+  it("a broken escape does not throw and is matched as written", () => {
+    expect(() => sensitiveHeaders(new Headers(), "/admin/%E0%A4%A")).not.toThrow();
+    const h = new Headers();
+    sensitiveHeaders(h, "/admin/%E0%A4%A");
+    expect(h.get("X-Robots-Tag")).toBe("noindex, nofollow");
+  });
+  it("public look-alikes stay untouched", () => {
+    for (const p of ["/%61dministrator", "//explore", "/api%2Dstuff", "/quran/1"]) {
+      const h = new Headers();
+      sensitiveHeaders(h, p);
+      expect(h.get("X-Robots-Tag"), p).toBeNull();
+    }
+  });
+  it("through the worker: /%61dmin and //api/admin/users get the private headers", async () => {
+    const a = await headersFor("/%61dmin");
+    expect([a.get("x-robots-tag"), a.get("cache-control")]).toEqual(["noindex, nofollow", "private, no-store"]);
+    const b = await headersFor("//api/admin/users");
+    expect([b.get("x-robots-tag"), b.get("cache-control")]).toEqual(["noindex, nofollow", "private, no-store"]);
+  });
+  it("correction pages are noindex but their shell keeps its cache header", async () => {
+    const h = await headersFor("/corrections/abc");
+    expect(h.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(h.get("cache-control")).toBe("public, max-age=30");
+  });
+});
+
+describe("other headers survive", () => {
+  it("both Set-Cookie headers and the CSP header are kept next to the private headers", async () => {
+    h.mode = "cookies";
+    const res = await responseFor("/api/auth/session");
+    expect(res.headers.getSetCookie()).toEqual(["nai_session=abc; Path=/; HttpOnly; Secure; SameSite=Lax", "other=1; Path=/"]);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("content-security-policy-report-only")).toContain("default-src 'self'");
+    for (const name of ["x-content-type-options", "x-frame-options", "referrer-policy", "permissions-policy", "strict-transport-security"]) expect(res.headers.get(name), name).toBeTruthy();
+  });
+  it("a redirect keeps its status and Location and still gets the private headers", async () => {
+    h.mode = "redirect";
+    const res = await responseFor("/admin/users");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login?return_to=%2Fadmin");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+});
+
+describe("/api/archive?id= (the answer depends on who asks)", () => {
+  const src = read("app/api/archive/route.ts");
+  it("sets private, no-store and Vary: Cookie on both answers of the id branch", () => {
+    expect(src).toContain("const perUser={'Cache-Control':'private, no-store',Vary:'Cookie'};");
+    expect(src).toContain("restricted:true},{headers:perUser})");
+    expect(src).toContain("restricted:false},{headers:perUser})");
+  });
+  it("the list answer keeps its own private cache header", () => {
+    expect(src).toContain("{headers:{'Cache-Control':'private, max-age=30'}}");
   });
 });
 

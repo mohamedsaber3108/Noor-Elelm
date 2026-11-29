@@ -5,12 +5,13 @@
  * Fails (exit 1) when the client output holds:
  *   - a source map (*.map file, or a sourceMappingURL comment in a script or style file);
  *   - the NAME of a secret environment variable (names from .env.example that look secret, plus the fixed list below);
- *   - a private key block.
+ *   - a private key block;
+ *   - a text file bigger than 8 MB (it cannot be read here, so it fails by name). Binary files (images, fonts) are not read.
  * Exit 0: clean. Exit 2: the folder does not exist (build first). Plain node, no dependency. It reads names only, never values.
  * shortcut: names are matched as whole words in text files; a minified bundle that renames strings would hide a name.
  * Upgrade with a scan for the secret VALUES from the build environment if that ever matters.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,7 +44,9 @@ export function scan(dir, secretNames = BASELINE_SECRET_NAMES) {
     const rel = relative(dir, file).split("\\").join("/");
     const ext = extname(file).toLowerCase();
     if (ext === ".map") { findings.push({ file: rel, kind: "source-map", detail: "source map file" }); continue; }
-    if (BINARY.has(ext) || statSync(file).size > MAX_BYTES) continue;
+    if (BINARY.has(ext)) continue;
+    // A file too big to read is a failure, not a pass: it could hold anything. Name it so someone can look.
+    if (statSync(file).size > MAX_BYTES) { findings.push({ file: rel, kind: "oversize-file", detail: `bigger than ${MAX_BYTES / 1024 / 1024} MB, so it could not be scanned` }); continue; }
     const text = readFileSync(file, "latin1");
     if (SCRIPT_OR_STYLE.has(ext) && /[#@]\s*sourceMappingURL=/.test(text)) findings.push({ file: rel, kind: "map-comment", detail: "sourceMappingURL comment" });
     for (const name of secretNames) if (new RegExp(`\\b${name}\\b`).test(text)) findings.push({ file: rel, kind: "secret-name", detail: name });
@@ -68,4 +71,9 @@ function main() {
   return 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();
+// Run main() unless this file is only imported. Both paths go through realpath, so a run through a symlink still scans.
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+}
+if (isMainModule()) process.exitCode = main();
