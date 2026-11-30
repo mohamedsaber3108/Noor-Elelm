@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from '@/components/full-page-link';
+import { AdminPalette } from "@/components/admin-palette";
 import { envBanner, visibleNav } from '@/lib/admin-shell';
 
 /**
@@ -26,6 +27,7 @@ export function AdminShell({ children, role, environment }: { children: ReactNod
     <span className="admin-shell-mark" hidden />
     {banner && <div role="note" style={{ padding: '8px 14px', margin: '0 0 12px', border: '2px solid currentColor', borderRadius: 12, fontWeight: 700 }}>{banner}</div>}
     {items.length > 0 && <nav className="admin-nav" aria-label="أقسام الإدارة">{items.map((i, n) => <span key={i.href}>{n > 0 && ' · '}<Link href={i.href}>{i.label}</Link></span>)}</nav>}
+    {items.length > 0 && <AdminPalette items={items} />}
     {who.mfa && <p role="note" className="inline-notice">أكمل التحقق بخطوتين لعرض أقسام الإدارة.</p>}
     {children}
   </>;
