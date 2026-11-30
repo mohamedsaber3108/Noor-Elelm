@@ -1,0 +1,26 @@
+/* NOOR-FE-09 (matrix F10, order 019 O19-13c): accessibility floor, loaded right after globals.css.
+   Found by e2e/a11y.spec.ts at 320 px and 640 px (a 1280 px screen at 200% zoom):
+   - text under 12 px on reading pages (surah tile caption, draft badge): raised to 12 px;
+   - a native checkbox drawn at 13 px on /library: given a 24 px target (WCAG 2.5.8);
+   - native form controls get a 24 px minimum so later controls start compliant.
+   Sizes only; no colour, no motion. Logical sides, so RTL and LTR hold. */
+
+.surah-tile small,
+.draft-badge {
+  font-size: 12px;
+}
+
+input[type=checkbox],
+input[type=radio] {
+  inline-size: 24px;
+  block-size: 24px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  accent-color: var(--green);
+}
+
+button,
+select,
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]) {
+  min-block-size: 24px;
+}
