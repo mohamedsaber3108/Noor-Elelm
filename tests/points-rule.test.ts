@@ -4,7 +4,7 @@ import { POST as answer } from "@/app/api/quiz/answer/route";
 import { GET as publicGet } from "@/app/api/settings/route";
 import { PUT as adminPut } from "@/app/api/admin/settings/route";
 import { trialQuestions } from "@/lib/quiz-bank";
-import { POINTS_CHOICES } from "@/lib/settings";
+import { POINTS_CHOICES, firstCorrectPoints } from "@/lib/settings";
 import { call, count, db, signIn } from "./helpers";
 
 // Order 019 O19-10a: points for a first correct answer come from an audited admin setting, not from code. Points are not money.
@@ -47,6 +47,24 @@ describe("points rule (points.first_correct)", () => {
     await signIn("admin");
     for (const v of [3, "4", "1000", "-1", "two", ""]) expect(await setPoints(v), String(v)).toBe(400);
     expect(await count("SELECT COUNT(*) AS n FROM audit_events WHERE action=\x27SETTING_CHANGED\x27")).toBe(0);
+  });
+  it("at 3, a repeat of the same token still gives no new points", async () => {
+    await signIn("admin");
+    expect(await setPoints("3")).toBe(200);
+    const u = await signIn("learner");
+    const token = crypto.randomUUID();
+    await db().prepare("INSERT INTO quiz_served(token,user_id,question_id,expires_at) VALUES(?,?,?,datetime(\x27now\x27,\x27+15 minutes\x27))").bind(token, u.id, q.id).run();
+    const body = { questionId: q.id, answerKey: q.correct, token };
+    const a = await (await answer(call("POST", "/api/quiz/answer", body))).json();
+    const b = await (await answer(call("POST", "/api/quiz/answer", body))).json();
+    expect([a.coinsAwarded, b.coinsAwarded, b.balance]).toEqual([3, 0, 3]);
+  });
+  it("fails closed: a settings read error (not a missing table) gives 0 points; a missing table gives the default 1", async () => {
+    const broken = { prepare: () => { throw new Error("D1_ERROR: database is locked"); } } as unknown as D1Database;
+    expect(await firstCorrectPoints(broken)).toBe(0);
+    const noTable = { prepare: () => ({ all: async () => { throw new Error("no such table: settings"); } }) } as unknown as D1Database;
+    expect(await firstCorrectPoints(noTable)).toBe(1);
+    expect(await firstCorrectPoints(undefined)).toBe(1);
   });
   it("a reviewer cannot change it", async () => {
     await signIn("reviewer");

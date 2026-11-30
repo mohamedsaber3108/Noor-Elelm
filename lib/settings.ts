@@ -75,6 +75,8 @@ async function read(db: D1Database | undefined): Promise<Read> {
 /** Value of one key. On a failed read (not a missing table) a feature flag reads as false; text keys give the default. */
 function valueOf(key: SettingKey, r: Read): SettingValue {
   if (r.failed && isFeatureKey(key)) return false;
+  // Points fail closed too: an unknown state must never pay points an admin may have turned off (PR 65 review).
+  if (r.failed && key.startsWith("points.")) return false;
   return parse(key, r.rows.find((x) => x.key === key)?.value);
 }
 
@@ -149,8 +151,8 @@ export async function getModules(db: D1Database | undefined) {
   return out;
 }
 
-/** Points for a first correct answer, from points.first_correct (default 1). Always one of POINTS_CHOICES as a number. */
+/** Points for a first correct answer, from points.first_correct (default 1). A failed settings read gives 0 (fail closed). */
 export async function firstCorrectPoints(db: D1Database | undefined): Promise<number> {
   const v = await getSetting(db, "points.first_correct");
-  return (POINTS_CHOICES as readonly string[]).includes(String(v)) ? Number(v) : 1;
+  return (POINTS_CHOICES as readonly string[]).includes(String(v)) ? Number(v) : 0;
 }
