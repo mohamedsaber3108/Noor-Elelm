@@ -19,7 +19,8 @@
   to { opacity: 1; transform: rotate(-25deg) scale(1); }
 }
 
-.hero-copy > :is(.hero-kicker, h1, .hero-lead, .hero-buttons, .hero-trust) {
+/* :where keeps this rule at (0,1,0), so each delay rule below (h1 at (0,1,1), the rest at (0,2,0)) wins over its delay. */
+.hero-copy > :where(.hero-kicker, h1, .hero-lead, .hero-buttons, .hero-trust) {
   animation: usam-hero-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) backwards;
 }
 .hero-copy > h1 { animation-delay: calc(var(--usam-motion-duration-stagger) * 2); }

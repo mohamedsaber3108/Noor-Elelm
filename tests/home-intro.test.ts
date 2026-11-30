@@ -47,6 +47,29 @@ describe("home intro", () => {
     expect(steps).toEqual([2, 4, 6, 8]);
     expect(Math.max(...steps) * stagger + fade).toBeLessThan(600);
   });
+  it("each hero part gets its own delay: every delay rule outranks the shared animation rule (PR 45 Eng)", () => {
+    // Specificity of the simple selectors used here: ids, classes, elements. :where() adds nothing; :is() adds its strongest item.
+    const spec = (sel: string): [number, number, number] => {
+      let s = sel.replace(/:where\([^)]*\)/g, "");
+      let extra: [number, number, number] = [0, 0, 0];
+      s = s.replace(/:is\(([^)]*)\)/g, (_m, inner: string) => {
+        for (const part of inner.split(",")) { const v = spec(part.trim()); if (v[0] > extra[0] || (v[0] === extra[0] && (v[1] > extra[1] || (v[1] === extra[1] && v[2] > extra[2])))) extra = v; }
+        return "";
+      });
+      const ids = (s.match(/#[\w-]+/g) ?? []).length, classes = (s.match(/\.[\w-]+/g) ?? []).length;
+      const els = (s.replace(/[#.][\w-]+/g, "").match(/[a-z][\w-]*/gi) ?? []).length;
+      return [ids + extra[0], classes + extra[1], els + extra[2]];
+    };
+    const cmp = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+    const base = /([^{}]+)\{\s*animation: usam-hero-rise[^}]*\}/.exec(main)![1].trim();
+    expect(base).toBe(".hero-copy > :where(.hero-kicker, h1, .hero-lead, .hero-buttons, .hero-trust)");
+    const delays = [...main.matchAll(/(\.hero-copy > [^{]+)\{ animation-delay: calc\(var\(--usam-motion-duration-stagger\) \* (\d+)\); \}/g)].map((m) => [m[1].trim(), Number(m[2])] as const);
+    expect(delays.map((d) => d[0])).toEqual([".hero-copy > h1", ".hero-copy > .hero-lead", ".hero-copy > .hero-buttons", ".hero-copy > .hero-trust"]);
+    for (const [sel] of delays) expect(cmp(spec(sel), spec(base)), sel).toBeGreaterThan(0);
+    expect(delays[0]).toEqual([".hero-copy > h1", 2]);
+    // the old :is() form would have outranked the h1 rule; keep that from coming back
+    expect(cmp(spec(".hero-copy > h1"), spec(".hero-copy > :is(.hero-kicker, h1)"))).toBeLessThan(0);
+  });
   it("is switched off under reduced motion for every part it animates", () => {
     expect(reduce).toContain("animation: none;");
     for (const sel of [".hero-copy > :is(.hero-kicker, h1, .hero-lead, .hero-buttons, .hero-trust)", ".hero-art,", ".hero-art > .orbit,", ".hero-art > .hero-panel"]) expect(reduce, sel).toContain(sel);
