@@ -35,7 +35,9 @@ describe("N-25a: language switch and Arabic letter spacing", () => {
     expect(exp).not.toContain("translation-note");
   });
   it("keeps lang=ar and dir=rtl on the page", () => {
-    expect(layout).toContain("<html lang=\"ar\" dir=\"rtl\">");
+    // The html tag may carry more attributes (suppressHydrationWarning for the night-theme head script, PR 50); lang and dir stay first.
+    expect(layout).toMatch(/<html lang="ar" dir="rtl"[ >]/);
+    expect(layout).not.toMatch(/<html[^>]*\blang="(?!ar")/);
   });
   it("has no negative letter-spacing (it breaks Arabic letter joining)", () => {
     expect(exp).not.toMatch(/letterSpacing:\s*['"]?-/);
