@@ -1,18 +1,21 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminState } from "@/components/admin-state";
-import type { SystemStatus } from "@/lib/system-status";
+import type { Environment, SystemStatus } from "@/lib/system-status";
 
 /** Admin system status (NOOR-ADM-05, matrix A14). Every value comes from /api/admin/system; an unknown value says so. */
 const when = (iso: string) => new Date(iso).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" });
 const fmt = (n: number) => n.toLocaleString("ar-EG");
-const ENV_AR: Record<string, string> = { production: "الإنتاج", staging: "اختبار", development: "تطوير", test: "اختبار", preview: "معاينة" };
+export const ENV_AR: Record<Environment, string> = { production: "الإنتاج", staging: "اختبار", development: "تطوير", test: "اختبار آلي", preview: "معاينة", other: "بيئة أخرى" };
+/** A sha or file name inside Arabic text: isolated and left to right, so it never reorders the sentence. */
+const Code = ({ children }: { children: string }) => <bdi dir="ltr">{children}</bdi>;
 export const SYSTEM_TEXT = {
   title: "حالة النظام",
   lead: "قيم حقيقية تُقرأ الآن من قاعدة البيانات وبيئة التشغيل. القيمة غير المعروفة تظهر كذلك ولا تُخمَّن.",
   unknown: "غير معروف",
-  noRevision: "لم يُمرَّر رقم النسخة إلى بيئة التشغيل",
+  noRevision: "هذا البناء لم يحمل رقم نسخة (يُكتب عند النشر على الخادم)",
   noMigrationsTable: "هذه القاعدة لم تُجهَّز بأمر الترحيل، فلا يُعرف ما طُبِّق",
   upToDate: "محدّثة",
   behind: "متأخرة عن هذه النسخة",
@@ -22,7 +25,7 @@ export const SYSTEM_TEXT = {
   ci: "نتيجة آخر فحص آلي لا تُقرأ من هنا: تعمل خارج هذا الخادم. راجعها في طلب الدمج.",
 } as const;
 
-function Row({ label, value, note }: { label: string; value: string; note?: string | null }) {
+function Row({ label, value, note }: { label: string; value: ReactNode; note?: string | null }) {
   return <><dt>{label}</dt><dd>{value}{note ? <small> ({note})</small> : null}</dd></>;
 }
 
@@ -49,15 +52,15 @@ export function AdminSystem() {
     {state === "ok" && data && m && <>
       <p>وقت القراءة: {when(data.generated_at)} <button type="button" className="btn-outline" onClick={load}>تحديث</button></p>
       <section className="admin-card" aria-labelledby="sys-run"><h2 id="sys-run">التشغيل</h2><dl>
-        <Row label="البيئة" value={ENV_AR[data.environment] ?? data.environment} />
-        <Row label="رقم النسخة" value={data.revision ?? T.unknown} note={data.revision ? null : T.noRevision} />
+        <Row label="البيئة" value={ENV_AR[data.environment]} />
+        <Row label="رقم النسخة" value={data.revision ? <Code>{data.revision}</Code> : T.unknown} note={data.revision ? null : T.noRevision} />
         <Row label="قاعدة البيانات" value="تعمل" note={"زمن الاستجابة تقريبًا " + fmt(data.database.ms_approx) + " ملّي ثانية"} />
         <Row label="سياسة أمان المحتوى" value={data.security.csp === "enforce" ? "مفروضة" : "للتقرير فقط"} />
         <Row label="الفحص الآلي" value={T.unknown} note={T.ci} />
       </dl></section>
       <section className="admin-card" aria-labelledby="sys-mig"><h2 id="sys-mig">ترحيلات قاعدة البيانات</h2><dl>
-        <Row label="آخر ترحيل في هذه النسخة" value={m.expected} note={fmt(m.expected_count) + " ترحيلًا"} />
-        <Row label="آخر ترحيل مطبَّق" value={m.applied_latest ?? T.unknown} note={m.note === "NO_MIGRATIONS_TABLE" ? T.noMigrationsTable : m.applied_count === null ? null : fmt(m.applied_count) + " مطبَّقًا"} />
+        <Row label="آخر ترحيل في هذه النسخة" value={<Code>{m.expected}</Code>} note={fmt(m.expected_count) + " ترحيلًا"} />
+        <Row label="آخر ترحيل مطبَّق" value={m.applied_latest ? <Code>{m.applied_latest}</Code> : T.unknown} note={m.note === "NO_MIGRATIONS_TABLE" ? T.noMigrationsTable : m.applied_count === null ? null : fmt(m.applied_count) + " مطبَّقًا"} />
         <Row label="الحالة" value={m.state === "unknown" ? T.unknown : m.state === "up_to_date" ? T.upToDate : m.state === "ahead" ? T.ahead : T.behind} />
       </dl></section>
       <section className="admin-card" aria-labelledby="sys-flags"><h2 id="sys-flags">المفاتيح</h2><ul>

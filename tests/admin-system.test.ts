@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/admin/system/route";
 import { ADMIN_NAV, visibleNav } from "@/lib/admin-shell";
 import { isKnownRoute } from "@/lib/routes";
-import { SYSTEM_TEXT } from "@/components/admin-system";
-import { cspModeFrom, environmentFrom, EXPECTED_MIGRATION, EXPECTED_MIGRATION_COUNT, readMigrations, revisionFrom } from "@/lib/system-status";
+import { ENV_AR, SYSTEM_TEXT } from "@/components/admin-system";
+import { cspModeFrom, ENVIRONMENTS, environmentFrom, EXPECTED_MIGRATION, EXPECTED_MIGRATION_COUNT, readMigrations, revisionFrom } from "@/lib/system-status";
 import { call, count, db, setEnv, signIn } from "./helpers";
 
 // NOOR-ADM-05 (matrix A14, order 019 sec 11): read-only system status from real values; unknown says unknown.
@@ -17,12 +17,17 @@ describe("pure parts", () => {
     expect(EXPECTED_MIGRATION).toBe(sqlFiles.at(-1)!.replace(/\.sql$/, ""));
     expect(EXPECTED_MIGRATION_COUNT).toBe(sqlFiles.length);
   });
-  it("revision only when it looks like a git sha; environment and CSP mode default safely", () => {
-    expect(revisionFrom({ REVISION: "762702E9ac16bfb99b2ec7c0dab31f9f322d788a" })).toBe("762702e9ac16bfb99b2ec7c0dab31f9f322d788a");
-    expect(revisionFrom({ REVISION: "762702e" })).toBe("762702e");
-    for (const bad of [undefined, "", "main", "<script>", "abc", 42]) expect(revisionFrom({ REVISION: bad }), String(bad)).toBeNull();
+  it("revision only from the build (BUILD_REVISION) and only when it looks like a git sha; a hand-set REVISION is ignored", () => {
+    expect(revisionFrom({ BUILD_REVISION: "762702E9ac16bfb99b2ec7c0dab31f9f322d788a" })).toBe("762702e9ac16bfb99b2ec7c0dab31f9f322d788a");
+    expect(revisionFrom({ BUILD_REVISION: "762702e" })).toBe("762702e");
+    for (const bad of [undefined, "", "main", "<script>", "abc", 42]) expect(revisionFrom({ BUILD_REVISION: bad }), String(bad)).toBeNull();
+    expect(revisionFrom({ REVISION: "762702e" })).toBeNull();
+  });
+  it("environment is one of a fixed set, anything else is other, and every value has an Arabic label (PR 53 UX)", () => {
     expect(environmentFrom({})).toBe("production");
     expect(environmentFrom({ APP_ENV: " Staging " })).toBe("staging");
+    expect(environmentFrom({ APP_ENV: "<b>prod-eu</b>" })).toBe("other");
+    for (const e of [...ENVIRONMENTS, "other" as const]) expect(ENV_AR[e], e).toMatch(/^[\u0600-\u06FF ]+$/);
     expect(cspModeFrom({})).toBe("report-only");
     expect(cspModeFrom({ CSP_MODE: "ENFORCE" })).toBe("enforce");
     expect(cspModeFrom({ CSP_MODE: "yes" })).toBe("report-only");
@@ -52,7 +57,7 @@ describe("migrations", () => {
 describe("GET /api/admin/system", () => {
   it("admin: 200, no-store, real values, and nothing secret", async () => {
     await signIn("admin");
-    setEnv("REVISION", "762702e");
+    setEnv("BUILD_REVISION", "762702e");
     setEnv("CSP_MODE", undefined);
     try {
       const res = await get();
@@ -68,7 +73,7 @@ describe("GET /api/admin/system", () => {
       expect(j.flags.find((f: { key: string }) => f.key === "admin.ai_enabled")).toMatchObject({ on: false, is_default: true });
       expect(j.modules.length).toBeGreaterThan(0);
       expect(JSON.stringify(j)).not.toMatch(/password|secret|token|@example/i);
-    } finally { setEnv("REVISION", undefined); }
+    } finally { setEnv("BUILD_REVISION", undefined); }
   });
   it("a flag an admin turned on shows on and not default", async () => {
     await signIn("admin");
@@ -111,7 +116,10 @@ describe("page and wiring", () => {
     const c = read("components/admin-system.tsx");
     expect(c).toContain("<AdminShell>");
     expect(c).toContain("<AdminState kind=\"error\" onRetry={load} />");
-    expect(c).toContain("data.revision ?? T.unknown");
+    expect(c).toContain("data.revision ? <Code>{data.revision}</Code> : T.unknown");
+    expect(c).toContain("<bdi dir=\"ltr\">{children}</bdi>");
+    expect(c).toContain("value={<Code>{m.expected}</Code>}");
+    expect(c).toContain("<Row label=\"البيئة\" value={ENV_AR[data.environment]} />");
     expect(c).toContain("m.state === \"unknown\" ? T.unknown");
     expect(c).toContain("f.on === null ? T.unknown");
     expect(c).not.toContain("لا تعمل");
@@ -119,5 +127,20 @@ describe("page and wiring", () => {
     for (const v of Object.values(SYSTEM_TEXT)) expect(v).not.toMatch(/[0-9\u0660-\u0669]/);
     expect(c).toContain("fmt(data.database.ms_approx)");
     expect(c).toContain("fmt(m.expected_count)");
+  });
+});
+
+describe("build revision wiring (PR 53 follow-up)", () => {
+  it("vite.config.ts turns the release REVISION file into the BUILD_REVISION var, only when it is a git sha", () => {
+    const v = read("vite.config.ts");
+    expect(v).toContain("existsSync(\"REVISION\") ? readFileSync(\"REVISION\", \"utf8\").trim().toLowerCase() : \"\"");
+    expect(v).toContain("/^[0-9a-f]{7,40}$/.test(buildRevision) ? { vars: { BUILD_REVISION: buildRevision } } : {}");
+    expect(v).toContain("...revisionVars,");
+  });
+  it("the deploy script writes REVISION into the release before it builds", () => {
+    const d = read("deploy/ec2/deploy.sh");
+    const write = d.indexOf("tee \"$rel/REVISION\""), build = d.indexOf("pnpm build");
+    expect(write).toBeGreaterThan(-1);
+    expect(build).toBeGreaterThan(write);
   });
 });
