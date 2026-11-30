@@ -23,12 +23,13 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return err("BAD_ORIGIN", 403);
   const db = env.DB;
   if (!db) return err("DATABASE_UNAVAILABLE", 503);
-  const rows = editorialReportRows(await computeEditorialReport(db));
+  const now = new Date();
+  const rows = editorialReportRows(await computeEditorialReport(db), now);
   const done = await runAudited(db, async () => [
     await auditStatement(db, { actorId: u.userId, actorRole: u.role, action: "EDITORIAL_EXPORT", targetId: "editorial", detail: { rows: rows.length }, source: clientIp(req) }),
   ]);
   if (!done) return err(AUDIT_UNAVAILABLE, 503);
-  const day = new Date().toISOString().slice(0, 10);
+  const day = now.toISOString().slice(0, 10);
   return new NextResponse(csvFile([csvRow(REPORT_COLUMNS), ...rows.map((r) => csvRow(r))]), {
     headers: {
       ...NO_STORE,

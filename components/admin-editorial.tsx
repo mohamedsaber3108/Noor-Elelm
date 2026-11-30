@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from '@/components/full-page-link';
 import { AdminShell } from '@/components/admin-shell';
 import { AdminState, AdminStatsTable } from '@/components/admin-state';
+import { decisionAr, statusAr } from '@/lib/editorial-labels';
 
 type Data = {
   content: { byStatus: { status: string; count: number }[]; imported: number; available: number };
@@ -12,9 +13,6 @@ type Data = {
   publication: { enabled: boolean; released: number };
 };
 
-const DEC: Record<string, string> = { APPROVE: 'موافقة', REJECT: 'رفض', REQUEST_CHANGES: 'طلب تعديل' };
-const STATUS_AR: Record<string, string> = { IMPORTED: 'مستورد', NEEDS_SOURCE: 'يحتاج مصدرًا', DRAFT: 'مسودة' };
-const statusAr = (x: string) => STATUS_AR[x] ?? 'حالة أخرى: ' + x;
 const fmt = (n: number) => n.toLocaleString('ar-EG');
 
 function Both({ ar }: { ar: string }) {
@@ -90,7 +88,7 @@ export function AdminEditorial() {
         <div className="admin-table-wrap"><table className="admin-table">
           <caption><Both ar="عدد القرارات حسب النوع" /></caption>
           <thead><tr><th scope="col"><Both ar="القرار" /></th><th scope="col"><Both ar="٧ أيام" /></th><th scope="col"><Both ar="٣٠ يومًا" /></th><th scope="col"><Both ar="الكل" /></th></tr></thead>
-          <tbody>{data.reviews.byDecision.map(d => <tr key={d.decision}><th scope="row"><Both ar={DEC[d.decision] ?? 'قرار آخر'} /></th><td>{fmt(d.last7Days)}</td><td>{fmt(d.last30Days)}</td><td>{fmt(d.total)}</td></tr>)}</tbody>
+          <tbody>{data.reviews.byDecision.map(d => <tr key={d.decision}><th scope="row"><Both ar={decisionAr(d.decision)} /></th><td>{fmt(d.last7Days)}</td><td>{fmt(d.last30Days)}</td><td>{fmt(d.total)}</td></tr>)}</tbody>
         </table></div>
         <div className="admin-stats"><Card href="/admin" ar="مواد لها قرار واحد على الأقل" value={data.reviews.reviewedItems} /></div></section>
       <section aria-labelledby="ed-corr"><h2 id="ed-corr"><Both ar="بلاغات التصحيح" /></h2>
