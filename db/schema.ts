@@ -62,9 +62,30 @@ export const rateLimits = sqliteTable("rate_limits", {
   key: text("key").primaryKey(), count: integer("count").notNull().default(0), resetAt: integer("reset_at").notNull()
 });
 
+/** Admin AI proposals (NOOR-ADM-AI-02, contract $defs/proposal). A write tool call waits here until the same admin confirms it, once, before expires_at. status: pending, confirmed, rejected, expired, failed. */
+export const adminAiProposals = sqliteTable("admin_ai_proposals", {
+  id: text("id").primaryKey(), adminId: text("admin_id").notNull(), role: text("role").notNull(), tool: text("tool").notNull(), kind: text("kind").notNull(),
+  argsJson: text("args_json").notNull(), argsHash: text("args_hash").notNull(), diffPreviewJson: text("diff_preview_json").notNull(),
+  status: text("status").notNull().default("pending"), needsStepUp: integer("needs_step_up").notNull().default(0),
+  createdAt: integer("created_at").notNull(), expiresAt: integer("expires_at").notNull(), confirmedAt: integer("confirmed_at"), resultJson: text("result_json"),
+  aiRunId: text("ai_run_id").notNull(),
+}, t => [index("admin_ai_proposals_admin_idx").on(t.adminId, t.status, t.expiresAt)]);
+/** One row per admin AI run that was allowed to start. The row is inserted by one statement that checks the daily and 10-minute caps (lib/admin-ai/run.ts), so parallel calls cannot pass the cap. */
+export const adminAiUsage = sqliteTable("admin_ai_usage", {
+  id: text("id").primaryKey(), adminId: text("admin_id").notNull(), day: text("day").notNull(), tool: text("tool").notNull(), createdAt: integer("created_at").notNull(),
+}, t => [index("admin_ai_usage_admin_day_idx").on(t.adminId, t.day), index("admin_ai_usage_admin_time_idx").on(t.adminId, t.createdAt)]);
+/** Draft editorial notes written through a confirmed admin AI proposal. Always DRAFT and AI-assisted; nothing publishes them. */
+export const editorialNotes = sqliteTable("editorial_notes", {
+  id: text("id").primaryKey(), targetKind: text("target_kind").notNull(), targetId: text("target_id").notNull(), body: text("body").notNull(),
+  status: text("status").notNull().default("DRAFT"), aiAssisted: integer("ai_assisted").notNull().default(1), createdBy: text("created_by").notNull(),
+  proposalId: text("proposal_id").notNull(), createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
+}, t => [index("editorial_notes_target_idx").on(t.targetKind, t.targetId)]);
+
 /** Admin promotion requests (N-15c). From 2 active admins on, one admin requests and a different admin approves. At most one PENDING request per target. */
 export const adminRequests = sqliteTable("admin_requests", {
   id: text("id").primaryKey(), targetId: text("target_id").notNull(), requestedBy: text("requested_by").notNull(), reason: text("reason").notNull(),
   status: text("status").notNull().default("PENDING"), decidedBy: text("decided_by"), decidedAt: integer("decided_at"),
+  /** NOOR-ADM-AI-02: the admin a request was assigned to (a note for the team; any other admin may still decide it). */
+  assignedTo: text("assigned_to"),
   createdAt: integer("created_at").notNull(), expiresAt: integer("expires_at").notNull()
 }, t => [index("admin_requests_status_idx").on(t.status, t.expiresAt), uniqueIndex("admin_requests_one_pending").on(t.targetId).where(sql`status = 'PENDING'`)]);
