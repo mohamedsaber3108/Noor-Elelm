@@ -35,16 +35,35 @@ describe("focus ring", () => {
       for (const s of ["bg", "surface", "surface-2", "cream"]) expect(ratio(ring, theme[s]), s).toBeGreaterThanOrEqual(NON_TEXT);
     });
   }
-  it("inside each dark green panel the gold ring is 3:1 or more against every colour of that panel", () => {
-    const ring = token(light, mine["usam-focus-on-dark"]);
-    for (const sel of DARK_PANELS) {
-      expect(css, sel).toContain(sel);
-      const block = new RegExp(sel.replace(".", "\\.") + "\\{([^}]*)\\}").exec(globals)?.[1] ?? "";
-      const bg = /background:([^;]+)/.exec(block)?.[1] ?? "";
-      const colours = [...bg.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0]).concat(/var\(--forest\)/.test(bg) ? [light.deep] : []);
-      expect(colours.length, sel).toBeGreaterThan(0);
-      for (const c of colours) expect(ratio(ring, c), sel + " " + c).toBeGreaterThanOrEqual(NON_TEXT);
-    }
+  /** Every colour in the background of one globals.css rule; var(--forest) resolves to the theme deep green. */
+  const panelColours = (sel: string, theme: Record<string, string>) => {
+    const block = new RegExp(sel.replace(".", "\\.") + "\\{([^}]*)\\}").exec(globals)?.[1] ?? "";
+    const bg = /background:([^;]+)/.exec(block)?.[1] ?? "";
+    return [...bg.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0]).concat(/var\(--forest\)/.test(bg) ? [theme.deep] : []);
+  };
+  const FIXED_LIGHT = [".hero-panel", ".feature-visual", ".path-two", ".info-design", ".kids-banner", ".review-warning", ".info-poster"];
+  for (const [name, theme] of [["light", light], ["dark", dark]] as const) {
+    it(name + " theme: inside each dark green panel the gold ring is 3:1 or more against every colour of that panel", () => {
+      const ring = token(theme, mine["usam-focus-on-dark"]);
+      for (const sel of DARK_PANELS) {
+        expect(css, sel).toContain(sel);
+        const colours = panelColours(sel, theme);
+        expect(colours.length, sel).toBeGreaterThan(0);
+        for (const c of colours) expect(ratio(ring, c), sel + " " + c).toBeGreaterThanOrEqual(NON_TEXT);
+      }
+    });
+    it(name + " theme: inside each card that stays light, the deep green ring is 3:1 or more (PR 49 review)", () => {
+      const ring = token(theme, mine["usam-focus-on-fixed-light"]);
+      for (const sel of FIXED_LIGHT) {
+        expect(css, sel).toContain(sel);
+        const colours = panelColours(sel, theme);
+        expect(colours.length, sel).toBeGreaterThan(0);
+        for (const c of colours) expect(ratio(ring, c), sel + " " + c).toBeGreaterThanOrEqual(NON_TEXT);
+      }
+    });
+  }
+  it("the dark-theme green ring would have failed on the cream verse card, which is why that card has its own rule", () => {
+    expect(ratio(dark.green, panelColours(".hero-panel", dark)[0])).toBeLessThan(NON_TEXT);
   });
   it("the panel rule outranks the page rule", () => {
     expect(css).toMatch(/:is\([^)]*\) :focus-visible \{\s*outline-color: var\(--usam-focus-on-dark\);/);
@@ -52,7 +71,8 @@ describe("focus ring", () => {
   it("forced colours: the ring uses Highlight, and buttons get an outline on hover", () => {
     const fc = css.slice(css.indexOf("@media (forced-colors: active)"));
     expect(fc).toContain("outline-color: Highlight;");
-    expect(fc).toMatch(/:is\(\.header-cta, \.btn-primary, \.btn-outline, \.btn-light\):hover \{\s*outline: 2px solid ButtonText;/);
+    expect(fc).toMatch(/:is\(\.header-cta, \.btn-primary, \.btn-outline, \.btn-light\):hover:not\(:focus-visible\) \{\s*outline: 2px solid ButtonText;/);
+    expect(fc).toContain(".info-poster) :focus-visible {");
   });
   it("uses only brand tokens and system colours", () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i);
