@@ -1,3 +1,4 @@
+import { decisionAr, statusAr } from "@/lib/editorial-labels";
 import { archiveRows, visualQueue } from "@/lib/visual-queue";
 
 /**
@@ -57,19 +58,22 @@ export type EditorialReport = Awaited<ReturnType<typeof computeEditorialReport>>
 /** CSV columns for the export (matrix A16): counts only, no names, emails or content text. */
 export const REPORT_COLUMNS = ["section", "metric", "period", "value", "label_ar"] as const;
 type Cell = string | number | null;
-const DECISION_AR: Record<string, string> = { APPROVE: "موافقة", REJECT: "رفض", REQUEST_CHANGES: "طلب تعديل" };
 
-/** The same numbers as the dashboard, one row each. A value that is not known (no correction yet) stays empty, never 0. */
-export function editorialReportRows(r: EditorialReport): Cell[][] {
+/**
+ * The same numbers as the dashboard, one row each. A value that is not known (no correction yet) stays empty, never 0.
+ * The first row says when the counts were read (UTC, ISO 8601), so a saved file can be dated.
+ */
+export function editorialReportRows(r: EditorialReport, generatedAt: Date): Cell[][] {
   return [
+    ["report", "generated_at", "all", generatedAt.toISOString(), "وقت إنشاء التقرير بالتوقيت العالمي"],
     ["content", "imported", "all", r.content.imported, "مسودات مستوردة"],
     ["content", "available_in_archive", "all", r.content.available, "متاح في الأرشيف"],
-    ...r.content.byStatus.map((s): Cell[] => ["content", "status:" + s.status, "all", s.count, "الحالة: " + s.status]),
+    ...r.content.byStatus.map((s): Cell[] => ["content", "status:" + s.status, "all", s.count, "الحالة: " + statusAr(s.status)]),
     ["publication", "released", "all", r.publication.released, "منشور"],
     ...r.reviews.byDecision.flatMap((d): Cell[][] => [
-      ["reviews", d.decision, "7d", d.last7Days, DECISION_AR[d.decision] + " - ٧ أيام"],
-      ["reviews", d.decision, "30d", d.last30Days, DECISION_AR[d.decision] + " - ٣٠ يومًا"],
-      ["reviews", d.decision, "all", d.total, DECISION_AR[d.decision] + " - الكل"],
+      ["reviews", d.decision, "7d", d.last7Days, decisionAr(d.decision) + " - ٧ أيام"],
+      ["reviews", d.decision, "30d", d.last30Days, decisionAr(d.decision) + " - ٣٠ يومًا"],
+      ["reviews", d.decision, "all", d.total, decisionAr(d.decision) + " - الكل"],
     ]),
     ["reviews", "items_with_a_decision", "all", r.reviews.reviewedItems, "مواد لها قرار واحد على الأقل"],
     ["corrections", "reports", "all", r.corrections.total, "بلاغات التصحيح"],
