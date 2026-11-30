@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {getCurrentUser,isReviewer,sameOrigin} from '@/app/auth';
 import { env } from "cloudflare:workers";
 import { trialQuestions } from "@/lib/quiz-bank";
-import { featureOn } from "@/lib/settings";
+import { featureOn, firstCorrectPoints } from "@/lib/settings";
 import { approvedQuestions } from "@/lib/question-admin";
 export async function POST(request:NextRequest){
  if(!sameOrigin(request))return NextResponse.json({error:'BAD_ORIGIN'},{status:403});
@@ -24,11 +24,13 @@ export async function POST(request:NextRequest){
  const statements=[
   db.prepare("UPDATE quiz_served SET consumed_at=CURRENT_TIMESTAMP,attempt_id=? WHERE token=? AND user_id=? AND question_id=? AND consumed_at IS NULL AND expires_at>CURRENT_TIMESTAMP").bind(attemptId,body.token,u.userId,q.id),
   db.prepare("INSERT INTO quiz_attempts(id,user_id,question_id,answer_key,correct) SELECT ?,?,?,?,? WHERE "+mine).bind(attemptId,u.userId,q.id,body.answerKey,correct?1:0,body.token,attemptId)];
- if(correct)statements.push(db.prepare("INSERT OR IGNORE INTO point_ledger(id,user_id,question_id,kind,delta,attempt_id) SELECT ?,?,?,'FIRST_CORRECT',1,? WHERE "+mine).bind(crypto.randomUUID(),u.userId,q.id,attemptId,body.token,attemptId));
+ // O19-10a: the amount comes from the audited setting points.first_correct; 0 means no new points (no ledger row).
+ const points=correct?await firstCorrectPoints(db):0;
+ if(points>0)statements.push(db.prepare("INSERT OR IGNORE INTO point_ledger(id,user_id,question_id,kind,delta,attempt_id) SELECT ?,?,?,'FIRST_CORRECT',?,? WHERE "+mine).bind(crypto.randomUUID(),u.userId,q.id,points,attemptId,body.token,attemptId));
  let results;
  try{results=await db.batch(statements)}catch(e){console.error('quiz answer failed',e);return NextResponse.json({error:'ANSWER_FAILED'},{status:500})}
  const claimed=results[0].meta.changes===1;
- let first={correct,coinsAwarded:claimed&&correct?Number(results[2]?.meta.changes??0):0};
+ let first={correct,coinsAwarded:claimed&&points>0?Number(results[2]?.meta.changes??0)*points:0};
  if(!claimed){
   // Same token again (double submit, parallel submit or a retry after the reply was lost): answer with the FIRST result, no new coin.
   const prior=await db.prepare("SELECT a.correct AS correct FROM quiz_served s JOIN quiz_attempts a ON a.id=s.attempt_id WHERE s.token=? AND s.user_id=? AND s.question_id=?").bind(body.token,u.userId,q.id).first<{correct:number}>();

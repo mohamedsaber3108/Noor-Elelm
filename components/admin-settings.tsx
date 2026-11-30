@@ -12,11 +12,14 @@ const L: Record<string, string> = {
   'feature.game_enabled': 'اللعبة مفعّلة',
   'feature.corrections_enabled': 'استقبال بلاغات التصحيح مفعّل',
   'admin.ai_enabled': 'المساعد الذكي للإدارة مفعّل (أدوات القراءة فقط)',
+  'points.first_correct': 'نقاط أول إجابة صحيحة عن كل سؤال (النقاط ليست مالًا؛ ٠ يوقف منح نقاط جديدة)',
   'site.pricing_note_ar': 'نص صفحة الأسعار (عربي)',
   'site.pricing_note_en': 'نص صفحة الأسعار (إنجليزي)',
   'site.registration_note_ar': 'إشعار إغلاق التسجيل (عربي)',
   'site.registration_note_en': 'إشعار إغلاق التسجيل (إنجليزي)',
 };
+/** Same list as POINTS_CHOICES in lib/settings.ts (a test keeps them equal); lib/settings is server code, so not imported here. */
+const POINTS_UI = ['0', '1', '2', '3', '5'];
 const STATE: Record<string, string> = { on: 'يعمل', off: 'متوقف', preview: 'تجريبي' };
 const ROLE: Record<string, string> = { reviewer: 'مراجع', admin: 'مدير' };
 const ERR: Record<string, string> = {
@@ -82,6 +85,8 @@ export function AdminSettings() {
           {data.settings.map(s => {
             const ar = L[s.key] ?? s.key;
             const id = 'set-' + s.key.replace(/\./g, '-');
+            if (s.key === 'points.first_correct') return <div key={s.key}><label htmlFor={id}><span lang="ar" dir="rtl">{ar}</span></label>
+              <select id={id} value={String(draft[s.key] ?? '1')} onChange={e => setDraft(d => ({ ...d, [s.key]: e.target.value }))}>{POINTS_UI.map(p => <option key={p} value={p}>{Number(p).toLocaleString('ar-EG')}</option>)}</select></div>;
             return typeof s.default === 'boolean'
               ? <div key={s.key}><label htmlFor={id}><input id={id} type="checkbox" checked={draft[s.key] === true} onChange={e => setDraft(d => ({ ...d, [s.key]: e.target.checked }))} /> <span lang="ar" dir="rtl">{ar}</span></label></div>
               : <div key={s.key}><label htmlFor={id}><span lang="ar" dir="rtl">{ar}</span></label>
