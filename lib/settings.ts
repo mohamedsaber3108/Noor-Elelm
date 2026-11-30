@@ -22,11 +22,16 @@ export const PRICING_NOTE_EN = "Not available yet. Basic knowledge is free for n
 export const REGISTRATION_NOTE_AR = "التسجيل مغلق مؤقتًا. يمكن لأصحاب الحسابات الحالية تسجيل الدخول.";
 export const REGISTRATION_NOTE_EN = "Registration is temporarily closed. Existing account holders can still sign in.";
 
+export const POINTS_CHOICES = ["0", "1", "2", "3", "5"] as const;
+
 export const SETTINGS = {
   "feature.game_enabled": { schema: z.boolean(), default: true as boolean | string },
   "feature.corrections_enabled": { schema: z.boolean(), default: true as boolean | string },
   // Admin AI kill switch (NOOR-ADM-AI-01). Default OFF. Not a public key: it never reaches getPublicSettings.
   "admin.ai_enabled": { schema: z.boolean(), default: false as boolean | string },
+  // Points for the first correct answer to a question (order 019 O19-10a). Points are not money. A small fixed set, so a
+  // typo cannot hand out 1000 points; "0" stops new points. Not public: points.* never reaches getPublicSettings.
+  "points.first_correct": { schema: z.enum(POINTS_CHOICES), default: "1" as boolean | string },
   "site.pricing_note_ar": { schema: plain, default: PRICING_NOTE_AR as boolean | string },
   "site.pricing_note_en": { schema: plain, default: PRICING_NOTE_EN as boolean | string },
   "site.registration_note_ar": { schema: plain, default: REGISTRATION_NOTE_AR as boolean | string },
@@ -142,4 +147,10 @@ export async function getModules(db: D1Database | undefined) {
     out.push({ id: m.id, nameAr: m.nameAr, nameEn: m.nameEn, path: m.path, roles: m.roles, healthy, state });
   }
   return out;
+}
+
+/** Points for a first correct answer, from points.first_correct (default 1). Always one of POINTS_CHOICES as a number. */
+export async function firstCorrectPoints(db: D1Database | undefined): Promise<number> {
+  const v = await getSetting(db, "points.first_correct");
+  return (POINTS_CHOICES as readonly string[]).includes(String(v)) ? Number(v) : 1;
 }
