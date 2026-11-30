@@ -1,0 +1,43 @@
+/* NOOR-FE-06 (matrix F06): a quiet geometric background behind the top of each inner page.
+   What a visitor sees: a faint eight-point star lattice in the brand green behind the page title,
+   fading out before the content starts. Lines only: no figures, no people, no animals.
+   Colour comes from --green; the pattern tile is only a mask, so it never brings a colour of its own.
+   Admin pages and the home page (which has its own hero art) stay plain. Hidden in print. */
+:root {
+  --usam-pattern-colour: var(--green);
+  --usam-pattern-opacity: 0.07;
+  --usam-pattern-size: 48px;
+  --usam-pattern-height: 360px;
+  --usam-pattern-tile: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2748%27 height=%2748%27 viewBox=%270 0 48 48%27%3E%3Cg fill=%27none%27 stroke=%27%23000%27 stroke-width=%271%27%3E%3Crect x=%2714%27 y=%2714%27 width=%2720%27 height=%2720%27/%3E%3Crect x=%2714%27 y=%2714%27 width=%2720%27 height=%2720%27 transform=%27rotate(45 24 24)%27/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.page-main:not(:has(.admin-nav)) {
+  position: relative;
+  isolation: isolate;
+}
+.page-main:not(:has(.admin-nav))::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: var(--usam-pattern-height);
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--usam-pattern-colour);
+  opacity: var(--usam-pattern-opacity);
+  -webkit-mask-image: var(--usam-pattern-tile), linear-gradient(to bottom, #000, transparent);
+  -webkit-mask-size: var(--usam-pattern-size) var(--usam-pattern-size), 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-image: var(--usam-pattern-tile), linear-gradient(to bottom, #000, transparent);
+  mask-size: var(--usam-pattern-size) var(--usam-pattern-size), 100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-composite: intersect;
+}
+
+@media (forced-colors: active) {
+  .page-main:not(:has(.admin-nav))::before { display: none; }
+}
+@media print {
+  .page-main:not(:has(.admin-nav))::before { display: none; }
+}
