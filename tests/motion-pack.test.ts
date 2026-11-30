@@ -50,6 +50,27 @@ describe("hover still works after the entry", () => {
   });
 });
 
+describe("UX notes from PR 42", () => {
+  it("every button style that lifts on hover gets the 160ms hover, and reduced motion turns it off", () => {
+    const hover = main.slice(main.indexOf("transition-duration") - 400, main.indexOf("transition-duration"));
+    for (const b of [".header-cta", ".btn-primary", ".btn-outline", ".btn-light"]) {
+      expect(hover, b).toContain(b);
+      expect(reduce, b).toContain(b);
+    }
+  });
+  it("card delays go up one 40ms step at a time with no gap, and the 8th card on takes the next step", () => {
+    const steps = [...main.matchAll(/:nth-child\((\d+)\)\s*\{\s*animation-delay:\s*([^;]+);/g)].map((m) => {
+      const v = m[2].trim();
+      const n = v === "0ms" ? 0 : v === "var(--usam-motion-duration-stagger)" ? 1 : Number(/\*\s*(\d+)\)$/.exec(v)?.[1]);
+      return [Number(m[1]), n];
+    });
+    expect(steps.map((x) => x[0])).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    for (const [child, n] of steps) expect(n, "card " + child).toBe(child - 1);
+    const rest = /backwards;\s*animation-delay:\s*calc\(var\(--usam-motion-duration-stagger\)\s*\*\s*(\d+)\)/.exec(main);
+    expect(Number(rest?.[1])).toBe(7);
+  });
+});
+
 describe("reduced motion", () => {
   it("switches off every animation and transition the pack adds", () => {
     expect(reduceStart).toBeGreaterThan(0);
