@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { THEME_BOOT } from "@/lib/theme";
 import "./styles/motion-tokens.css";
 import "./globals.css";
 import "./styles/motion.css";
@@ -12,4 +13,4 @@ export const metadata: Metadata = {
   description:"مسارات تعليمية بصرية لفهم الإسلام، مع مصادر واضحة ومراجعة علمية للمحتوى قبل نشره.",
   icons:{icon:"/favicon.svg"},
 };
-export default function RootLayout({children}:{children:React.ReactNode}) {return <html lang="ar" dir="rtl"><body>{children}</body></html>}
+export default function RootLayout({children}:{children:React.ReactNode}) {return <html lang="ar" dir="rtl" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:THEME_BOOT}}/></head><body>{children}</body></html>}
