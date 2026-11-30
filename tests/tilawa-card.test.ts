@@ -24,10 +24,17 @@ describe("Tilawa card", () => {
   });
   it("embeds nothing: no iframe, script, embed or object, and the CSP still allows no outside frame or script", () => {
     expect(html).not.toMatch(/<(iframe|script|embed|object)\b/);
+    // The card itself changes no header. Step C1 adds tilawa.dev to connect-src only behind RECITE_ALONG_ENABLED
+    // (tests/recite-along.test.ts proves flag off = headers unchanged), and never to frame-src or script-src.
     const worker = read("worker/index.ts");
-    expect(worker).not.toContain("tilawa");
+    const base = worker.slice(worker.indexOf("const CSP = ["), worker.indexOf("].join(", worker.indexOf("const CSP = [")));
+    expect(base).not.toContain("tilawa");
     expect(worker).toContain("frame-ancestors \x27self\x27");
-    expect(read("package.json")).not.toMatch(/tilawa/i);
+    expect(worker).not.toMatch(/frame-src[^;]*tilawa/);
+    const pkg = JSON.parse(read("package.json"));
+    const pin = pkg.dependencies?.["@tilawa/core"];
+    if (pin !== undefined) expect(pin).toBe("2.0.0"); // C1 pins it exactly; nothing else named tilawa
+    expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((k) => /tilawa/i.test(k) && k !== "@tilawa/core")).toEqual([]);
   });
   it("says every limit in Arabic: preview, no tajweed check, on device, 70 MB, microphone, outside tool", () => {
     expect(TILAWA_LIMITS_AR.length).toBe(7);
