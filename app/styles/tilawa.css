@@ -1,0 +1,68 @@
+/* Recite with Tilawa card on /quran (matrix F18). Theme colours only, logical properties only, so RTL and LTR both hold.
+   Motion: the card rises in once when the page opens (values from motion-tokens.css); the button lifts on hover like
+   every other button. Nothing loops. Under prefers-reduced-motion nothing moves. */
+
+@keyframes usam-tilawa-rise {
+  from { opacity: 0; transform: translateY(var(--usam-motion-distance-slide)); }
+  to { opacity: 1; transform: none; }
+}
+
+.tilawa-card {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  margin-block: 26px 40px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--gold);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  animation: usam-tilawa-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) backwards;
+  animation-delay: calc(var(--usam-motion-duration-stagger) * 4);
+}
+.tilawa-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--green);
+}
+.tilawa-body { min-width: 0; }
+.tilawa-body h2 { font: 700 clamp(28px, 3vw, 38px)/1.4 'Amiri', serif; margin: 6px 0 8px; }
+.tilawa-body > p { color: var(--muted); line-height: 1.9; margin-block: 0 14px; max-width: 70ch; }
+.tilawa-limits { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
+.tilawa-limits li { position: relative; padding-inline-start: 20px; font-size: 14px; line-height: 1.8; }
+.tilawa-limits li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  top: .75em;
+  width: 7px;
+  height: 7px;
+  border: 2px solid var(--gold);
+  transform: rotate(45deg);
+}
+.tilawa-body > .tilawa-en { font: 400 13px/1.7 Inter, sans-serif; text-align: start; }
+.tilawa-open { gap: 10px; }
+.tilawa-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .tilawa-card { flex-direction: column; padding: 20px; gap: 14px; }
+  .tilawa-open { white-space: normal; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilawa-card { animation: none; }
+}
