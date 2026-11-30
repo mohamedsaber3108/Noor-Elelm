@@ -16,13 +16,14 @@ export const TILAWA_LIMITS_AR = [
   "بحسب Tilawa: تعمل على جهازك، ولا تُرفع تلاوتك إلى أي خادم.",
   "عند أول تشغيل تنزّل حتى ٧٠ ميغابايت مرة واحدة، فيُفضَّل اتصال واي فاي.",
   "تطلب إذن الميكروفون من متصفحك، ويمكنك رفضه أو سحبه متى شئت.",
+  "تحتاج متصفحًا يدعم WebAssembly، وتعمل أسرع مع WebGPU إن توفر.",
   "أداة خارجية ليست جزءًا من نور العلم، ولا نرسل إليها أي بيانات عنك.",
 ] as const;
 
 export const TILAWA_TEXT_EN =
   "Recite with Tilawa: an outside preview tool that follows your recitation word by word, on your device; Tilawa says no audio is uploaded. " +
   "It can miss mistakes or flag correct recitation, and it does not check pronunciation or tajweed. " +
-  "The first start downloads up to 70 MB once, and it asks for microphone access.";
+  "The first start downloads up to 70 MB once, and it asks for microphone access. It needs a browser with WebAssembly; WebGPU is optional.";
 
 export function TilawaCard() {
   return (
