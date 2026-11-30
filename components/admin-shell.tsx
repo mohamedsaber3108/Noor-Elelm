@@ -22,6 +22,8 @@ export function AdminShell({ children, role, environment }: { children: ReactNod
   }, [role]);
   const banner = envBanner(who.environment), items = who.mfa ? [] : visibleNav(who.role);
   return <>
+    {/* Marks an admin page for CSS (app/styles/pattern.css keeps admin pages plain), even before the nav is known. */}
+    <span className="admin-shell-mark" hidden />
     {banner && <div role="note" style={{ padding: '8px 14px', margin: '0 0 12px', border: '2px solid currentColor', borderRadius: 12, fontWeight: 700 }}>{banner}</div>}
     {items.length > 0 && <nav className="admin-nav" aria-label="أقسام الإدارة">{items.map((i, n) => <span key={i.href}>{n > 0 && ' · '}<Link href={i.href}>{i.label}</Link></span>)}</nav>}
     {who.mfa && <p role="note" className="inline-notice">أكمل التحقق بخطوتين لعرض أقسام الإدارة.</p>}
