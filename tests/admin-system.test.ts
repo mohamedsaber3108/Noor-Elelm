@@ -117,7 +117,8 @@ describe("page and wiring", () => {
     expect(c).toContain("<AdminShell>");
     expect(c).toContain("<AdminState kind=\"error\" onRetry={load} />");
     expect(c).toContain("data.revision ? <Sha sha={data.revision} /> : T.unknown");
-    expect(c).toContain("<bdi dir=\"ltr\" title={sha} aria-label={sha}>{shortSha(sha)}</bdi>");
+    expect(c).toContain("<bdi dir=\"ltr\" title={sha} aria-hidden=\"true\">{shortSha(sha)}</bdi><span style={SR_ONLY} dir=\"ltr\">{sha}</span>");
+    expect(c).toMatch(/const SR_ONLY = \{ position: "absolute", width: 1, height: 1,[^}]*clip: "rect\(0 0 0 0\)"/);
     expect(c).toContain("<bdi dir=\"ltr\">{children}</bdi>");
     expect(c).toContain("value={<Code>{m.expected}</Code>}");
     expect(c).toContain("<Row label=\"البيئة\" value={ENV_AR[data.environment]} />");
@@ -154,6 +155,9 @@ describe("short sha and the deploy script check (PR 54 notes)", () => {
   it("DEPLOY_EC2.md tells the operator to compare the installed noor-deploy with the repo copy before a release", () => {
     const d = read("DEPLOY_EC2.md");
     expect(d).toContain("Check the installed deploy script before a release.");
-    expect(d).toContain("git --git-dir=/srv/git/noor-al-ilm.git show <commit>:deploy/ec2/deploy.sh \u007c sudo cmp - /usr/local/sbin/noor-deploy");
+    expect(d).toContain("git --git-dir=/srv/git/noor-al-ilm.git show main:deploy/ec2/deploy.sh \u007c sudo cmp - /usr/local/sbin/noor-deploy");
+    const block = d.slice(d.indexOf("Check the installed deploy script"), d.indexOf("## Domain and HTTPS"));
+    expect(block).not.toMatch(/<commit>|<sha>/); // safe to paste
+    expect(block).toContain("the page can show unknown after this release");
   });
 });
