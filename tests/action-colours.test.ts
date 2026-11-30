@@ -1,21 +1,27 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// NOOR-FE-02 slice 1 (matrix F02): one accent for actions from the brand tokens, every text pair AA.
+// NOOR-FE-02 slice 1 (matrix F02): one accent for actions from the brand tokens, every text pair AA in both themes.
 const read = (f: string) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 const css = read("app/styles/actions.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const globals = read("app/globals.css");
 
-// Brand tokens from the first :root block in globals.css.
-const root = /:root\{([^}]*)\}/.exec(globals)![1];
-const tokens: Record<string, string> = Object.fromEntries([...root.matchAll(/--([\w-]+):(#[0-9a-f]{3,6})/gi)].map((m) => [m[1], m[2]]));
-const mine: Record<string, string> = Object.fromEntries([...css.matchAll(/--(usam-action[\w-]*):\s*var\(--([\w-]+)\)/g)].map((m) => [m[1], m[2]]));
-const hex = (name: string): string => {
+const pairs = (block: string) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
+const lightSite = pairs(/:root\{([^}]*)\}/.exec(globals)![1]);
+const darkSite = pairs(/:root\[data-theme=dark\]\{([^}]*)\}/.exec(globals)![1]);
+const aliases = pairs([...globals.matchAll(/:root\{([^}]*)\}/g)].map((m) => m[1]).join(";"));
+const lightMine = pairs(/:root \{([^}]*)\}/.exec(css)![1]);
+const darkMine = pairs(/:root\[data-theme=dark\] \{([^}]*)\}/.exec(css)![1]);
+
+type Theme = "light" | "dark";
+/** Resolve a custom property to a hex colour the way the browser does: this file, then the site tokens, for one theme. */
+const hex = (theme: Theme, name: string): string => {
   const n = name.replace(/^--/, "");
-  if (mine[n]) return hex(mine[n]);
-  if (n === "wash") return tokens["surface-2"];
-  const v = tokens[n];
-  if (!v) throw new Error("no token " + n);
+  const v = (theme === "dark" ? darkMine[n] ?? lightMine[n] : lightMine[n]) ?? (theme === "dark" ? darkSite[n] : undefined) ?? lightSite[n] ?? aliases[n];
+  if (!v) throw new Error(theme + ": no value for --" + n);
+  const ref = /^var\(--([\w-]+)\)$/.exec(v);
+  if (ref) return hex(theme, ref[1]);
+  if (!/^#[0-9a-f]{3,6}$/i.test(v)) throw new Error(theme + ": not a colour --" + n + " = " + v);
   return v;
 };
 const lum = (h: string) => {
@@ -26,34 +32,51 @@ const lum = (h: string) => {
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const rule = (sel: string) => new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}").exec(css)?.[1] ?? "";
 const prop = (block: string, p: string) => new RegExp("(?:^|;|\\s)" + p + ":\\s*var\\(--([\\w-]+)\\)").exec(block)?.[1];
+/** The text and background a button shows, falling back to its base rule for what the hover rule does not set. */
+const look = (theme: Theme, base: string, state?: string) => {
+  const b = rule(base), s = state ? rule(state) : "";
+  const text = prop(s, "color") ?? prop(b, "color");
+  const bg = prop(s, "background") ?? prop(b, "background");
+  return { text: hex(theme, text!), bg: hex(theme, bg!) };
+};
+const AA = 4.5;
 
 describe("action colours", () => {
   it("is loaded after the site styles", () => {
     const l = read("app/layout.tsx");
     expect(l.indexOf("./styles/actions.css")).toBeGreaterThan(l.indexOf("./globals.css"));
   });
-  it("uses only brand tokens: no colour typed in by hand", () => {
+  it("uses only brand tokens: no colour typed in by hand, and every token it names exists in both themes", () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i);
-    for (const t of Object.values(mine)) expect(["green", "deep", "surface", "wash"]).toContain(t);
+    const named = [...new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]))];
+    for (const theme of ["light", "dark"] as const) for (const n of named) expect(() => hex(theme, n), theme + " " + n).not.toThrow();
   });
-  it("main buttons: brand green, deep green on hover, white text, both AA", () => {
-    const base = rule(".header-cta,\n.btn-primary"), hover = rule(".header-cta:hover,\n.btn-primary:hover");
-    const text = hex(prop(base, "color")!);
-    expect(ratio(text, hex(prop(base, "background")!))).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(text, hex(prop(hover, "background")!))).toBeGreaterThanOrEqual(4.5);
-    expect(prop(hover, "background")).toBe("usam-action-strong");
-  });
-  it("outline button on hover: green edge, pale green fill, green text still AA", () => {
-    const hover = rule(".btn-outline:hover");
-    expect(prop(hover, "border-color")).toBe("usam-action");
-    expect(ratio(tokens.green, hex(prop(hover, "background")!))).toBeGreaterThanOrEqual(4.5);
-  });
-  it("light button: deep green text on white, cream on hover, both AA", () => {
-    const base = rule(".btn-light"), hover = rule(".btn-light:hover");
-    const text = hex(prop(base, "color")!);
-    expect(ratio(text, hex(prop(base, "background")!))).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(text, tokens.cream)).toBeGreaterThanOrEqual(4.5);
-    expect(hover).toContain("background: var(--cream)");
+  for (const theme of ["light", "dark"] as const) {
+    describe(theme + " theme", () => {
+      it("main buttons: readable at rest and on hover", () => {
+        for (const [base, state] of [[".header-cta,\n.btn-primary"], [".header-cta,\n.btn-primary", ".header-cta:hover,\n.btn-primary:hover"]] as const) {
+          const l = look(theme, base, state);
+          expect(ratio(l.text, l.bg), JSON.stringify(l)).toBeGreaterThanOrEqual(AA);
+        }
+      });
+      it("outline button on hover: green text on the pale fill is readable", () => {
+        const bg = hex(theme, prop(rule(".btn-outline:hover"), "background")!);
+        expect(ratio(hex(theme, "green"), bg)).toBeGreaterThanOrEqual(AA);
+        expect(prop(rule(".btn-outline:hover"), "border-color")).toBe("usam-action");
+      });
+      it("light button: readable at rest and on hover", () => {
+        for (const state of [undefined, ".btn-light:hover"]) {
+          const l = look(theme, ".btn-light", state);
+          expect(ratio(l.text, l.bg), JSON.stringify(l)).toBeGreaterThanOrEqual(AA);
+        }
+      });
+    });
+  }
+  it("hover changes the colour, not only the lift", () => {
+    for (const theme of ["light", "dark"] as const) {
+      expect(look(theme, ".header-cta,\n.btn-primary", ".header-cta:hover,\n.btn-primary:hover").bg).not.toBe(look(theme, ".header-cta,\n.btn-primary").bg);
+      expect(look(theme, ".btn-light", ".btn-light:hover").bg).not.toBe(look(theme, ".btn-light").bg);
+    }
   });
   it("pressing a button settles the hover lift", () => {
     expect(css).toMatch(/:is\(\.header-cta, \.btn-primary, \.btn-outline, \.btn-light\):active \{\s*transform: none;/);
