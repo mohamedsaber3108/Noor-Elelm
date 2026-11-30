@@ -34,8 +34,10 @@ export function filterNav(items: readonly NavItem[], query: string): NavItem[] {
  * which sits on the same key, still pastes). Only when the key types a non-Latin letter, as on an Arabic layout, does the
  * key position (KeyK) decide.
  */
-export function isPaletteShortcut(e: { code?: string; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }): boolean {
+export function isPaletteShortcut(e: { code?: string; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean; isComposing?: boolean }): boolean {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return false;
+  // While an input method is composing, browsers send the key "Process": never open then (PR 46 UX note).
+  if (e.isComposing || e.key === "Process") return false;
   const key = e.key ?? "";
   if (/^[a-z]$/i.test(key)) return key.toLowerCase() === "k";
   return e.code === "KeyK";
@@ -71,3 +73,6 @@ export const PALETTE_TEXT = {
 
 /** The shortcut name to show: the Command key on Apple devices, Ctrl elsewhere. */
 export const shortcutHint = (platform: string | undefined): string => (/Mac|iPhone|iPad|iPod/.test(platform ?? "") ? PALETTE_TEXT.hintMac : PALETTE_TEXT.hint);
+
+/** A click on the backdrop closes the dialog only when the press also started on the backdrop, so a text drag that ends outside the box does not close it. */
+export const closesOnBackdrop = (downOnBackdrop: boolean, clickOnBackdrop: boolean): boolean => downOnBackdrop && clickOnBackdrop;

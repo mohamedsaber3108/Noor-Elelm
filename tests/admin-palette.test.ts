@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { filterNav, foldArabic, isPaletteShortcut, moveIndex, paletteKeyAction, PALETTE_TEXT, shortcutHint } from "@/lib/admin-palette";
+import { closesOnBackdrop, filterNav, foldArabic, isPaletteShortcut, moveIndex, paletteKeyAction, PALETTE_TEXT, shortcutHint } from "@/lib/admin-palette";
 import { ADMIN_NAV, visibleNav } from "@/lib/admin-shell";
 
 // NOOR-ADM-06 (matrix A15): Ctrl+K / Cmd+K quick jump to admin sections. Small keyboard list, no library.
@@ -69,6 +69,16 @@ describe("keys", () => {
     expect(paletteKeyAction({ key: "a" }, 1, 3)).toBeNull();
     expect(paletteKeyAction({ key: "Escape" }, 1, 3)).toBeNull(); // the native dialog closes on Esc and returns focus
   });
+  it("never opens while an input method is composing (key Process) (PR 46 UX)", () => {
+    expect(isPaletteShortcut({ code: "KeyK", key: "Process", ctrlKey: true })).toBe(false);
+    expect(isPaletteShortcut({ code: "KeyK", key: "k", ctrlKey: true, isComposing: true })).toBe(false);
+    expect(isPaletteShortcut({ code: "KeyK", key: "ن", ctrlKey: true, isComposing: false })).toBe(true);
+  });
+  it("a backdrop click closes only when the press also started on the backdrop (PR 46 UX)", () => {
+    expect(closesOnBackdrop(true, true)).toBe(true);
+    expect(closesOnBackdrop(false, true)).toBe(false); // text drag from the box ending outside it
+    expect(closesOnBackdrop(true, false)).toBe(false);
+  });
   it("shows the Command key on Apple devices and Ctrl elsewhere", () => {
     expect(shortcutHint("MacIntel")).toBe("⌘K");
     expect(shortcutHint("iPhone")).toBe("⌘K");
@@ -91,6 +101,9 @@ describe("component and wiring (source checks, no render runner)", () => {
     expect(c).toContain("paletteKeyAction({ key: e.key, isComposing: e.nativeEvent.isComposing }, current, rows.length)");
     expect(c).toContain("type=\"text\" dir=\"auto\"");
     expect(c).toContain("if (e.button !== 0) return;");
+    expect(c).toContain("aria-expanded={rows.length > 0}");
+    expect(c).not.toContain("aria-expanded=\"true\"");
+    expect(c).toContain("closesOnBackdrop(downOnBackdrop.current, e.target === dialog.current)");
     expect(c).toContain("scrollIntoView({ block: \"nearest\" })");
     expect(c).toContain("isPaletteShortcut(e)");
     expect(c).toContain("window.removeEventListener(\"keydown\", onKey)");
