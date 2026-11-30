@@ -1,0 +1,29 @@
+/* NOOR-FE-02 slice 2 (matrix F02, PR 48 UX note): a keyboard focus ring you can see.
+   Before: a gold ring everywhere, about 1.9:1 on the cream page, so keyboard users could lose their place.
+   After: the brand green ring on light parts of the page, and the gold ring only inside the dark green panels,
+   where gold stands out. Both are 3:1 or more against what they sit on, in the light and the dark theme (tested).
+   In Windows high-contrast mode (forced colours) the ring uses the system Highlight colour, and the buttons get an
+   outline on hover, because that mode drops their background colours. */
+:root {
+  --usam-focus: var(--green);
+  --usam-focus-on-dark: var(--gold);
+}
+
+:focus-visible {
+  outline: 3px solid var(--usam-focus);
+  outline-offset: 3px;
+}
+:is(.game-teaser, .footer, .world-hero-detail, .quran-focus, .game-aside, .featured, .chapter-hero, .visual-sample) :focus-visible {
+  outline-color: var(--usam-focus-on-dark);
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  :is(.game-teaser, .footer, .world-hero-detail, .quran-focus, .game-aside, .featured, .chapter-hero, .visual-sample) :focus-visible {
+    outline-color: Highlight;
+  }
+  :is(.header-cta, .btn-primary, .btn-outline, .btn-light):hover {
+    outline: 2px solid ButtonText;
+    outline-offset: 2px;
+  }
+}
