@@ -13,14 +13,14 @@ export const TILAWA_URL = "https://tilawa.dev";
 export const TILAWA_LIMITS_AR = [
   "نسخة معاينة: قد تفوتها بعض الأخطاء، وقد تنبّه أحيانًا على تلاوة صحيحة.",
   "لا تقيّم النطق ولا أحكام التجويد، فاعرض تلاوتك على معلّم متقن.",
-  "تعمل على جهازك، ولا تُرفع تلاوتك إلى أي خادم.",
+  "بحسب Tilawa: تعمل على جهازك، ولا تُرفع تلاوتك إلى أي خادم.",
   "عند أول تشغيل تنزّل حتى ٧٠ ميغابايت مرة واحدة، فيُفضَّل اتصال واي فاي.",
   "تطلب إذن الميكروفون من متصفحك، ويمكنك رفضه أو سحبه متى شئت.",
   "أداة خارجية ليست جزءًا من نور العلم، ولا نرسل إليها أي بيانات عنك.",
 ] as const;
 
 export const TILAWA_TEXT_EN =
-  "Recite with Tilawa: an outside preview tool that follows your recitation word by word, on your device. No audio is uploaded. " +
+  "Recite with Tilawa: an outside preview tool that follows your recitation word by word, on your device; Tilawa says no audio is uploaded. " +
   "It can miss mistakes or flag correct recitation, and it does not check pronunciation or tajweed. " +
   "The first start downloads up to 70 MB once, and it asks for microphone access.";
 
@@ -31,7 +31,7 @@ export function TilawaCard() {
       <div className="tilawa-body">
         <span className="eyebrow">تجربة خارجية · معاينة</span>
         <h2 id="tilawa-title">رتّل، ويتابعك <bdi lang="en" dir="ltr">Tilawa</bdi> كلمةً كلمة</h2>
-        <p>أداة مجانية تستمع إلى تلاوتك وتتابع موضعك في الآية كلمةً بكلمة، لتعينك على المراجعة والحفظ.</p>
+        <p>أداة تستمع إلى تلاوتك وتتابع موضعك في الآية كلمةً بكلمة، لتعينك على المراجعة والحفظ.</p>
         <ul className="tilawa-limits" aria-label="قبل أن تبدأ">
           {TILAWA_LIMITS_AR.map((t) => <li key={t}>{t}</li>)}
         </ul>

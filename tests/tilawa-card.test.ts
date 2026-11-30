@@ -30,13 +30,15 @@ describe("Tilawa card", () => {
     expect(read("package.json")).not.toMatch(/tilawa/i);
   });
   it("says every limit in Arabic: preview, no tajweed check, on device, 70 MB, microphone, outside tool", () => {
+    expect(TILAWA_LIMITS_AR.length).toBe(6);
     for (const t of TILAWA_LIMITS_AR) expect(html).toContain(t);
+    expect(html).not.toContain("مجانية"); // not stated by Tilawa, so not claimed
     const all = TILAWA_LIMITS_AR.join(" ");
     for (const w of ["معاينة", "التجويد", "جهازك", "٧٠ ميغابايت", "الميكروفون", "خارجية"]) expect(all, w).toContain(w);
   });
   it("has the English line in an LTR block, and Arabic first", () => {
     expect(html).toContain("lang=\"en\" dir=\"ltr\">" + TILAWA_TEXT_EN.replace(/&/g, "&amp;"));
-    for (const w of ["preview", "on your device", "No audio is uploaded", "tajweed", "70 MB", "microphone"]) expect(TILAWA_TEXT_EN).toContain(w);
+    for (const w of ["preview", "on your device", "Tilawa says no audio is uploaded", "tajweed", "70 MB", "microphone"]) expect(TILAWA_TEXT_EN).toContain(w);
     expect(html.indexOf(TILAWA_LIMITS_AR[0])).toBeLessThan(html.indexOf(TILAWA_TEXT_EN.slice(0, 20)));
   });
   it("is labelled for screen readers and marks the outside link", () => {
