@@ -89,3 +89,23 @@ describe("POST /api/admin/users/export (N-18b)", () => {
     expect(row!.detail_json).not.toContain("private@example.test");
   });
 });
+
+describe("export follow-ups (N-18c, from the PR #23 review)", () => {
+  it("no audit row means no file: 503 AUDIT_UNAVAILABLE and no CSV", async () => {
+    await signIn("admin");
+    // Make every audit insert fail in this in-memory test database only.
+    await db().prepare("CREATE TRIGGER audit_block BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'AUDIT_TEST_BLOCK'); END").run();
+    const r = await run();
+    expect(r.status).toBe(503);
+    expect(r.headers.get("Content-Type")).not.toContain("text/csv");
+    expect((await r.json()).error).toBe("AUDIT_UNAVAILABLE");
+  });
+  it("a negative coin balance stays a plain number, with no apostrophe", async () => {
+    await signIn("admin");
+    const t = await seedUser("learner", "neg@example.test");
+    await db().prepare("INSERT INTO point_ledger(id,user_id,question_id,kind,delta,attempt_id) VALUES('p-neg',?,'t01','ADJUST',-5,'a-neg')").bind(t.id).run();
+    const text = await (await run()).text();
+    expect(parse(text).find((c) => c[1] === "neg@example.test")![8]).toBe("-5");
+    expect(csvCell(-5)).toBe('"-5"');
+  });
+});

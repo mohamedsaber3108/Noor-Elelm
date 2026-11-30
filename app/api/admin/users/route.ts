@@ -9,6 +9,7 @@ import { ROLES } from "@/lib/rbac";
 import { stepUp } from "@/lib/step-up";
 import { requestPromotion } from "@/lib/admin-requests";
 import { setStaffNote, setSuspended } from "@/lib/user-admin";
+import { adminErase } from "@/lib/erase-user";
 
 const err = (error: string, status: number) => apiError(error, status);
 const PAGE = 25;
@@ -68,6 +69,7 @@ const putSchema = z.union([
   z.object({ id: z.string().min(1).max(64), resetMfa: z.literal(true) }),
   z.object({ id: z.string().min(1).max(64), suspend: z.boolean(), password: z.string().max(200).optional(), reason: z.string().max(1000).optional() }),
   z.object({ id: z.string().min(1).max(64), note: z.string().max(4000) }),
+  z.object({ id: z.string().min(1).max(64), erase: z.literal(true), confirmEmail: z.string().max(320), password: z.string().max(200).optional(), reason: z.string().max(1000).optional() }),
 ]);
 
 /** PUT {id, role, password, reason} changes a user's role after step-up (lib/step-up.ts). PUT {id, resetMfa:true} clears another user's MFA (lost device); the admin needs their own verified MFA session. */
@@ -93,6 +95,14 @@ export async function PUT(req: NextRequest) {
     ]);
     if (!done) return err(AUDIT_UNAVAILABLE, 503);
     return NextResponse.json({ ok: true });
+  }
+  if ("erase" in parsed.data) {
+    // N-18c: an admin deletes an account on the user's request. Step-up, the typed email must match, never self, never an admin.
+    if (id === admin.userId) return err("SELF_ERASE_REFUSED", 403);
+    const su = await stepUp(db, req, admin, parsed.data, "/api/admin/users");
+    if (!su.ok) return err(su.error, su.status);
+    const r = await adminErase(db, req, admin, id, parsed.data.confirmEmail, su.reason);
+    return r.ok ? NextResponse.json({ ok: true }) : err(r.error, r.status);
   }
   if ("note" in parsed.data) {
     const r = await setStaffNote(db, req, admin, id, parsed.data.note);

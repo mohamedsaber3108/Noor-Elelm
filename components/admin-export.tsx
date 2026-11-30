@@ -7,6 +7,8 @@ const errorText: Record<string, string> = {
   REASON_REQUIRED: 'اكتب سببًا من ١٠ إلى ٣٠٠ حرف.',
   RATE_LIMITED: 'محاولات كثيرة. انتظر ١٥ دقيقة ثم حاول مرة أخرى.',
   AUDIT_UNAVAILABLE: 'تعذر تسجيل العملية في سجل التدقيق، فلم يُصدَّر شيء.',
+  BAD_ORIGIN: 'تعذر التحقق من مصدر الطلب. أعد تحميل الصفحة.',
+  DATABASE_UNAVAILABLE: 'الخدمة غير متاحة مؤقتًا. حاول لاحقًا.',
 };
 
 /** Export the user list as CSV (N-18b): own password and a reason, then the file downloads. */
@@ -40,7 +42,7 @@ export function AdminExport() {
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMsg(r.headers.get('X-Export-Truncated')
-        ? 'تم تنزيل أول ٥٠٬٠٠٠ مستخدم فقط.'
+        ? 'تم تنزيل أول ٥٠٬٠٠٠ مستخدم فقط. فيه بيانات شخصية: احفظه في مكان آمن واحذفه بعد الاستخدام.'
         : 'تم تنزيل الملف. فيه بيانات شخصية: احفظه في مكان آمن واحذفه بعد الاستخدام.');
       close();
     } catch { setErr('تعذر الاتصال. حاول مرة أخرى.'); }
