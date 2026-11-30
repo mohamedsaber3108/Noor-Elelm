@@ -23,8 +23,9 @@ export async function GET(req: NextRequest) {
 const body = z.object({ tool: z.string().min(1).max(64), input: z.unknown().optional() }).strict();
 
 /**
- * POST {tool, input}: runs one read tool (ADM-AI-01). No model is called. The gates (kill switch, permission, input,
- * daily cap) and the audit row are in lib/admin-ai/run.ts. Answers the contract's tool call or its error shape.
+ * POST {tool, input}: runs one read tool now (200), or for a write tool stores a pending proposal and changes nothing (201; confirm it
+ * at /api/admin/ai/proposals/[id]/confirm). No model is called. The gates (kill switch, permission, input, caps) and the audit row are in
+ * lib/admin-ai/run.ts. Answers the contract's tool call or its error shape.
  */
 export async function POST(req: NextRequest) {
   const u = await getCurrentUser();

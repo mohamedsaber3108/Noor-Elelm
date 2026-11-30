@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { NextRequest } from "next/server";
 import * as adminRequests from "@/app/api/admin/admin-requests/route";
 import * as aiTools from "@/app/api/admin/ai/tools/route";
+import * as aiProposals from "@/app/api/admin/ai/proposals/route";
+import * as aiConfirm from "@/app/api/admin/ai/proposals/[id]/confirm/route";
+import * as aiReject from "@/app/api/admin/ai/proposals/[id]/reject/route";
 import * as audit from "@/app/api/admin/audit/route";
 import * as auditVerify from "@/app/api/admin/audit/verify/route";
 import * as content from "@/app/api/admin/content/route";
@@ -86,7 +89,8 @@ describe("routes inventory", () => {
 
 // Static imports keep the route modules visible to the bundler. The key is the file column.
 const MODULES: Record<string, Record<string, unknown>> = {
-  "app/api/admin/admin-requests/route.ts": adminRequests, "app/api/admin/ai/tools/route.ts": aiTools, "app/api/admin/audit/route.ts": audit, "app/api/admin/audit/verify/route.ts": auditVerify, "app/api/admin/content/route.ts": content, "app/api/admin/content/items/route.ts": contentItems,
+  "app/api/admin/admin-requests/route.ts": adminRequests, "app/api/admin/ai/tools/route.ts": aiTools, "app/api/admin/ai/proposals/route.ts": aiProposals,
+  "app/api/admin/ai/proposals/[id]/confirm/route.ts": aiConfirm, "app/api/admin/ai/proposals/[id]/reject/route.ts": aiReject, "app/api/admin/audit/route.ts": audit, "app/api/admin/audit/verify/route.ts": auditVerify, "app/api/admin/content/route.ts": content, "app/api/admin/content/items/route.ts": contentItems,
   "app/api/admin/editorial/route.ts": editorial, "app/api/admin/engines/route.ts": engines, "app/api/admin/import/route.ts": importRoute,
   "app/api/admin/kpis/route.ts": kpis, "app/api/admin/questions/route.ts": questions, "app/api/admin/review/route.ts": review, "app/api/admin/settings/route.ts": settings,
   "app/api/admin/users/route.ts": users, "app/api/admin/users/export/route.ts": usersExport, "app/api/admin/visual-queue/route.ts": visualQueue,
