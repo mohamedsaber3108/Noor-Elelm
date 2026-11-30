@@ -23,8 +23,9 @@ describe("worker security headers", () => {
     for (const d of ["default-src 'self'", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'", "connect-src 'self'", "img-src 'self' data:"]) {
       expect(csp).toContain(d);
     }
-    expect(csp).toContain("font-src 'self' https://fonts.gstatic.com");
-    expect(csp).toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com");
+    expect(csp).toContain("font-src 'self';");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline';");
+    expect(csp).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
   });
   it("CSP_MODE=enforce switches to the enforcing header", async () => {
     const h = await run(false, { CSP_MODE: "enforce" });

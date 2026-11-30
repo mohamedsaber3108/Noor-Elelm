@@ -10,12 +10,12 @@ const MAX_BODY_BYTES = 1024 * 1024;
 // When script-src moves to nonces, also add THEME_BOOT_SHA256 from lib/theme.ts (the night-theme head script),
 // or that script is blocked and the white flash returns. Do not add the hash before then: any hash or nonce makes
 // browsers ignore unsafe-inline, which would block the renderer scripts today.
-// Fonts and styles still allow Google until the self-hosting question (Q22) is answered.
+// Fonts are self-hosted (app/globals.css imports @fontsource), so style-src and font-src are self only.
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "img-src 'self' data:",
   "connect-src 'self'",
   "frame-ancestors 'self'",
