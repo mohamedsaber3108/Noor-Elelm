@@ -1,0 +1,40 @@
+/* NOOR-ADM-06 (matrix A15): admin quick jump. Colours from the site tokens, motion from motion-tokens.css (dialog 200ms). */
+.admin-palette-open {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--green);
+  font: inherit; font-weight: 600; cursor: pointer; min-block-size: 32px;
+}
+.admin-palette-open kbd, .admin-palette kbd {
+  font: 600 12px/1.4 ui-monospace, monospace; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted);
+}
+.admin-palette-open:focus-visible, .admin-palette-close:focus-visible, .admin-palette input:focus-visible {
+  outline: 2px solid var(--green); outline-offset: 2px;
+}
+.admin-palette {
+  inline-size: min(520px, calc(100vw - 32px)); margin-block-start: 12vh; padding: 0;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+}
+.admin-palette[open] {
+  animation: usam-palette-in var(--usam-motion-duration-dialog) var(--usam-motion-easing-standard) backwards;
+}
+.admin-palette::backdrop { background: rgba(12, 60, 53, 0.35); }
+@keyframes usam-palette-in {
+  from { opacity: 0; transform: scale(var(--usam-motion-dialog-scale-from)); }
+  to { opacity: 1; transform: none; }
+}
+.admin-palette-box { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.admin-palette-label { font-weight: 700; }
+.admin-palette input {
+  font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink);
+}
+.admin-palette-list { list-style: none; margin: 0; padding: 0; max-block-size: 50vh; overflow-y: auto; }
+.admin-palette-list li { padding: 10px 12px; border-radius: 10px; cursor: pointer; min-block-size: 24px; }
+.admin-palette-list li.is-active { background: var(--wash); color: var(--green); font-weight: 700; }
+.admin-palette-empty { margin: 0; color: var(--muted); }
+.admin-palette-close {
+  align-self: flex-start; font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-palette[open] { animation: none; }
+}
