@@ -16,6 +16,7 @@ export const SYSTEM_TEXT = {
   noMigrationsTable: "هذه القاعدة لم تُجهَّز بأمر الترحيل، فلا يُعرف ما طُبِّق",
   upToDate: "محدّثة",
   behind: "متأخرة عن هذه النسخة",
+  ahead: "أحدث من هذه النسخة (بعد رجوع إلى نسخة سابقة)",
   on: "مفعّل",
   off: "متوقف",
   ci: "نتيجة آخر فحص آلي لا تُقرأ من هنا: تعمل خارج هذا الخادم. راجعها في طلب الدمج.",
@@ -50,17 +51,17 @@ export function AdminSystem() {
       <section className="admin-card" aria-labelledby="sys-run"><h2 id="sys-run">التشغيل</h2><dl>
         <Row label="البيئة" value={ENV_AR[data.environment] ?? data.environment} />
         <Row label="رقم النسخة" value={data.revision ?? T.unknown} note={data.revision ? null : T.noRevision} />
-        <Row label="قاعدة البيانات" value={data.database.ok ? "تعمل" : "لا تعمل"} note={"زمن الاستجابة " + fmt(data.database.ms) + " ملّي ثانية"} />
+        <Row label="قاعدة البيانات" value="تعمل" note={"زمن الاستجابة تقريبًا " + fmt(data.database.ms_approx) + " ملّي ثانية"} />
         <Row label="سياسة أمان المحتوى" value={data.security.csp === "enforce" ? "مفروضة" : "للتقرير فقط"} />
         <Row label="الفحص الآلي" value={T.unknown} note={T.ci} />
       </dl></section>
       <section className="admin-card" aria-labelledby="sys-mig"><h2 id="sys-mig">ترحيلات قاعدة البيانات</h2><dl>
         <Row label="آخر ترحيل في هذه النسخة" value={m.expected} note={fmt(m.expected_count) + " ترحيلًا"} />
         <Row label="آخر ترحيل مطبَّق" value={m.applied_latest ?? T.unknown} note={m.note === "NO_MIGRATIONS_TABLE" ? T.noMigrationsTable : m.applied_count === null ? null : fmt(m.applied_count) + " مطبَّقًا"} />
-        <Row label="الحالة" value={m.up_to_date === null ? T.unknown : m.up_to_date ? T.upToDate : T.behind} />
+        <Row label="الحالة" value={m.state === "unknown" ? T.unknown : m.state === "up_to_date" ? T.upToDate : m.state === "ahead" ? T.ahead : T.behind} />
       </dl></section>
       <section className="admin-card" aria-labelledby="sys-flags"><h2 id="sys-flags">المفاتيح</h2><ul>
-        {data.flags.map((f) => <li key={f.key}><code dir="ltr">{f.key}</code>: {f.on ? T.on : T.off}{f.is_default ? " (القيمة الافتراضية)" : ""}</li>)}
+        {data.flags.map((f) => <li key={f.key}><code dir="ltr">{f.key}</code>: {f.on === null ? T.unknown : f.on ? T.on : T.off}{f.is_default ? " (القيمة الافتراضية)" : ""}</li>)}
       </ul></section>
       <section className="admin-card" aria-labelledby="sys-mod"><h2 id="sys-mod">الوحدات</h2><ul>
         {data.modules.map((x) => <li key={x.id}>{x.name}: {x.state === "on" ? T.on : x.state === "off" ? T.off : "معاينة"}</li>)}

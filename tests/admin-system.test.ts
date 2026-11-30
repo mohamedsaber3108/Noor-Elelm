@@ -32,16 +32,20 @@ describe("pure parts", () => {
 describe("migrations", () => {
   it("no d1_migrations table (this test database): unknown, never up to date", async () => {
     const m = await readMigrations(db() as unknown as D1Database);
-    expect(m).toMatchObject({ applied_latest: null, applied_count: null, up_to_date: null, note: "NO_MIGRATIONS_TABLE", expected: EXPECTED_MIGRATION });
+    expect(m).toMatchObject({ applied_latest: null, applied_count: null, state: "unknown", note: "NO_MIGRATIONS_TABLE", expected: EXPECTED_MIGRATION });
   });
   it("with the table wrangler writes: up to date only when the newest applied is the newest shipped", async () => {
     await db().prepare("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)").run();
     for (const f of sqlFiles.slice(0, -1)) await db().prepare("INSERT INTO d1_migrations(name) VALUES(?)").bind(f).run();
     let m = await readMigrations(db() as unknown as D1Database);
-    expect(m).toMatchObject({ applied_latest: sqlFiles.at(-2)!.replace(/\.sql$/, ""), applied_count: sqlFiles.length - 1, up_to_date: false, note: null });
+    expect(m).toMatchObject({ applied_latest: sqlFiles.at(-2)!.replace(/\.sql$/, ""), applied_count: sqlFiles.length - 1, state: "behind", note: null });
     await db().prepare("INSERT INTO d1_migrations(name) VALUES(?)").bind(sqlFiles.at(-1)!).run();
     m = await readMigrations(db() as unknown as D1Database);
-    expect(m).toMatchObject({ applied_latest: EXPECTED_MIGRATION, applied_count: sqlFiles.length, up_to_date: true });
+    expect(m).toMatchObject({ applied_latest: EXPECTED_MIGRATION, applied_count: sqlFiles.length, state: "up_to_date" });
+    // a newer one applied than this build ships (after a rollback): ahead, not behind (PR 53 review)
+    await db().prepare("INSERT INTO d1_migrations(name) VALUES(?)").bind("9999_future.sql").run();
+    m = await readMigrations(db() as unknown as D1Database);
+    expect(m).toMatchObject({ applied_latest: "9999_future", state: "ahead" });
   });
 });
 
@@ -57,8 +61,8 @@ describe("GET /api/admin/system", () => {
       const j = await res.json();
       expect(Object.keys(j).sort()).toEqual(["database", "environment", "flags", "generated_at", "migrations", "modules", "revision", "security"]);
       expect(j.revision).toBe("762702e");
-      expect(j.database.ok).toBe(true);
-      expect(Number.isInteger(j.database.ms)).toBe(true);
+      expect(Object.keys(j.database)).toEqual(["ms_approx"]);
+      expect(Number.isInteger(j.database.ms_approx)).toBe(true);
       expect(j.security).toEqual({ csp: "report-only" });
       expect(j.flags.map((f: { key: string }) => f.key).sort()).toEqual(["admin.ai_enabled", "feature.corrections_enabled", "feature.game_enabled"]);
       expect(j.flags.find((f: { key: string }) => f.key === "admin.ai_enabled")).toMatchObject({ on: false, is_default: true });
@@ -71,6 +75,13 @@ describe("GET /api/admin/system", () => {
     await db().prepare("INSERT INTO settings(key,value) VALUES(?,?)").bind("admin.ai_enabled", "true").run();
     const j = await (await get()).json();
     expect(j.flags.find((f: { key: string }) => f.key === "admin.ai_enabled")).toMatchObject({ on: true, is_default: false });
+  });
+  it("when the settings table cannot be read, switches are unknown, never off (PR 53 review)", async () => {
+    await signIn("admin");
+    await db().prepare("ALTER TABLE settings RENAME COLUMN value TO value_x").run();
+    const j = await (await get()).json();
+    expect(j.flags.length).toBe(3);
+    for (const f of j.flags) expect(f).toMatchObject({ on: null, is_default: null });
   });
   it("without a revision it says null, not a made-up value", async () => {
     await signIn("admin");
@@ -101,10 +112,12 @@ describe("page and wiring", () => {
     expect(c).toContain("<AdminShell>");
     expect(c).toContain("<AdminState kind=\"error\" onRetry={load} />");
     expect(c).toContain("data.revision ?? T.unknown");
-    expect(c).toContain("m.up_to_date === null ? T.unknown");
+    expect(c).toContain("m.state === \"unknown\" ? T.unknown");
+    expect(c).toContain("f.on === null ? T.unknown");
+    expect(c).not.toContain("لا تعمل");
     // numbers on the page only come from the data: no digit in any page text, and every shown count goes through fmt()
     for (const v of Object.values(SYSTEM_TEXT)) expect(v).not.toMatch(/[0-9\u0660-\u0669]/);
-    expect(c).toContain("fmt(data.database.ms)");
+    expect(c).toContain("fmt(data.database.ms_approx)");
     expect(c).toContain("fmt(m.expected_count)");
   });
 });
