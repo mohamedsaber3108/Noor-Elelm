@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/admin/system/route";
 import { ADMIN_NAV, visibleNav } from "@/lib/admin-shell";
 import { isKnownRoute } from "@/lib/routes";
-import { ENV_AR, SYSTEM_TEXT } from "@/components/admin-system";
+import { ENV_AR, shortSha, SYSTEM_TEXT } from "@/components/admin-system";
 import { cspModeFrom, ENVIRONMENTS, environmentFrom, EXPECTED_MIGRATION, EXPECTED_MIGRATION_COUNT, readMigrations, revisionFrom } from "@/lib/system-status";
 import { call, count, db, setEnv, signIn } from "./helpers";
 
@@ -116,7 +116,8 @@ describe("page and wiring", () => {
     const c = read("components/admin-system.tsx");
     expect(c).toContain("<AdminShell>");
     expect(c).toContain("<AdminState kind=\"error\" onRetry={load} />");
-    expect(c).toContain("data.revision ? <Code>{data.revision}</Code> : T.unknown");
+    expect(c).toContain("data.revision ? <Sha sha={data.revision} /> : T.unknown");
+    expect(c).toContain("<bdi dir=\"ltr\" title={sha} aria-label={sha}>{shortSha(sha)}</bdi>");
     expect(c).toContain("<bdi dir=\"ltr\">{children}</bdi>");
     expect(c).toContain("value={<Code>{m.expected}</Code>}");
     expect(c).toContain("<Row label=\"البيئة\" value={ENV_AR[data.environment]} />");
@@ -142,5 +143,17 @@ describe("build revision wiring (PR 53 follow-up)", () => {
     const write = d.indexOf("tee \"$rel/REVISION\""), build = d.indexOf("pnpm build");
     expect(write).toBeGreaterThan(-1);
     expect(build).toBeGreaterThan(write);
+  });
+});
+
+describe("short sha and the deploy script check (PR 54 notes)", () => {
+  it("shows the first 12 characters of a sha, which fits a phone line, and keeps short ones whole", () => {
+    expect(shortSha("36c6ef3d8707385b55bc368fa20fb09c7f5873b2")).toBe("36c6ef3d8707");
+    expect(shortSha("762702e")).toBe("762702e");
+  });
+  it("DEPLOY_EC2.md tells the operator to compare the installed noor-deploy with the repo copy before a release", () => {
+    const d = read("DEPLOY_EC2.md");
+    expect(d).toContain("Check the installed deploy script before a release.");
+    expect(d).toContain("git --git-dir=/srv/git/noor-al-ilm.git show <commit>:deploy/ec2/deploy.sh \u007c sudo cmp - /usr/local/sbin/noor-deploy");
   });
 });
