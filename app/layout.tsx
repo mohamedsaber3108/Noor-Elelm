@@ -3,6 +3,7 @@ import "./styles/motion-tokens.css";
 import "./globals.css";
 import "./styles/motion.css";
 import "./styles/pattern.css";
+import "./styles/home-intro.css";
 export const metadata: Metadata = {
   title: {default:"نور العلم | تعلّم الإسلام بثقة",template:"%s | نور العلم"},
   description:"مسارات تعليمية بصرية لفهم الإسلام، مع مصادر واضحة ومراجعة علمية للمحتوى قبل نشره.",
