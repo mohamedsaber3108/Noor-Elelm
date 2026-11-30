@@ -7,7 +7,7 @@ import { EVIL, call, count, signIn } from "./helpers";
 // NOOR-ADM-09 (order 019 O19-11i): reviewers triage correction reports; every decision is an audit row.
 const ITEM = "NAI-40f9bf8f7dd9";
 const read = (f: string) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
-const send = (body: object, o = {}) => triage(call("POST", "/api/admin/corrections", body, o));
+const send = (body: object | null, o = {}) => triage(call("POST", "/api/admin/corrections", body, o));
 async function newReport() {
   await signIn("learner");
   const r = await report(call("POST", "/api/corrections", { contentId: ITEM, message: "The date in the second paragraph looks wrong to me." }));
@@ -39,20 +39,22 @@ describe("POST /api/admin/corrections", () => {
       [{ id, status: "DELETED" }, 400, "INVALID_TRIAGE"],
       [{ id, status: "RESOLVED", note: "x".repeat(501) }, 400, "INVALID_TRIAGE"],
       [{ id: "no-such-report", status: "RESOLVED" }, 404, "REPORT_NOT_FOUND"],
+      [null, 400, "INVALID_JSON"],
     ] as const) {
       const res = await send(body);
       expect([res.status, (await res.json()).error], JSON.stringify(body)).toEqual([code, error]);
     }
     expect(await count("SELECT COUNT(*) AS n FROM audit_events WHERE action=?", "CORRECTION_TRIAGE")).toBe(0);
   });
-  it("anonymous and learner get 403 and an ADMIN_DENIED row; cross-origin is refused", async () => {
-    const id = await newReport();
-    let res = await send({ id, status: "RESOLVED" });
+  it("anonymous and learner get 403; the learner writes an ADMIN_DENIED row (anonymous never does, lib/audit-denied.ts); cross-origin is refused", async () => {
+    const denied = () => count("SELECT COUNT(*) AS n FROM audit_events WHERE action=\x27ADMIN_DENIED\x27");
+    let res = await send({ id: "any-report", status: "RESOLVED" }); // no session yet: anonymous
     expect([res.status, (await res.json()).error]).toEqual([403, "REVIEWER_ACCESS_REQUIRED"]);
-    expect(await count("SELECT COUNT(*) AS n FROM audit_events WHERE action=\x27ADMIN_DENIED\x27")).toBeGreaterThan(0);
-    await signIn("learner");
+    expect(await denied()).toBe(0);
+    const id = await newReport(); // signs in a learner
     res = await send({ id, status: "RESOLVED" });
     expect([res.status, (await res.json()).error]).toEqual([403, "REVIEWER_ACCESS_REQUIRED"]);
+    expect(await denied()).toBe(1);
     await signIn("reviewer");
     res = await send({ id, status: "RESOLVED" }, EVIL);
     expect([res.status, (await res.json()).error]).toEqual([403, "BAD_ORIGIN"]);

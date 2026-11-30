@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   if (!db) return err("DATABASE_UNAVAILABLE", 503);
   let b: { id?: unknown; status?: unknown; note?: unknown };
   try { b = await req.json(); } catch { return err("INVALID_JSON", 400); }
+  if (!b || typeof b !== "object") return err("INVALID_JSON", 400);
   const id = typeof b.id === "string" ? b.id : "";
   const status = b.status as TriageStatus;
   const note = typeof b.note === "string" ? b.note.trim() : "";
