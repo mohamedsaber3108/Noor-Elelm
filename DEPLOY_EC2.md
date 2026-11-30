@@ -43,6 +43,14 @@ ssh -i $key $srv "sudo noor-deploy main"
 
 Roll back manually: `sudo noor-deploy --rollback`.
 
+**Check the installed deploy script before a release.** The admin status page (`/admin/system`) shows the build sha only when `noor-deploy` writes `REVISION` into the release before it builds, as `deploy/ec2/deploy.sh` in this repo does. After you send main to the server (the push above), compare the installed copy with the repo copy on main. This line is safe to paste as is:
+
+```bash
+git --git-dir=/srv/git/noor-al-ilm.git show main:deploy/ec2/deploy.sh | sudo cmp - /usr/local/sbin/noor-deploy
+```
+
+No output: they match, and the status page shows the sha from this release. A difference: the installed script is older. This release still runs the old script, so the page can show unknown after this release; the release installs the new script at its end ("Refresh server scripts"), so the sha shows from the next release on. Do not set `BUILD_REVISION` by hand (no `--var`, no `.dev.vars` line): it would replace the built value.
+
 ## Domain and HTTPS
 
 1. At your DNS provider, create an `A` record for `example.com` (and `www`) pointing to the server's IP. Allocate an **Elastic IP** in AWS first, so the address does not change when the instance restarts.

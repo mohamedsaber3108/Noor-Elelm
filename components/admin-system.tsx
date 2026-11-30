@@ -11,6 +11,11 @@ const fmt = (n: number) => n.toLocaleString("ar-EG");
 export const ENV_AR: Record<Environment, string> = { production: "الإنتاج", staging: "اختبار", development: "تطوير", test: "اختبار آلي", preview: "معاينة", other: "بيئة أخرى" };
 /** A sha or file name inside Arabic text: isolated and left to right, so it never reorders the sentence. */
 const Code = ({ children }: { children: string }) => <bdi dir="ltr">{children}</bdi>;
+/** A full sha does not fit a phone line: show the first 12 characters and keep the full value in the title and for screen readers. */
+export const shortSha = (sha: string) => sha.slice(0, 12);
+/** Hidden from sight, read by screen readers (title and aria-label on bdi are not read reliably). */
+const SR_ONLY = { position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", clipPath: "inset(50%)", whiteSpace: "nowrap", border: 0 } as const;
+const Sha = ({ sha }: { sha: string }) => <><bdi dir="ltr" title={sha} aria-hidden="true">{shortSha(sha)}</bdi><span style={SR_ONLY} dir="ltr">{sha}</span></>;
 export const SYSTEM_TEXT = {
   title: "حالة النظام",
   lead: "قيم حقيقية تُقرأ الآن من قاعدة البيانات وبيئة التشغيل. القيمة غير المعروفة تظهر كذلك ولا تُخمَّن.",
@@ -53,7 +58,7 @@ export function AdminSystem() {
       <p>وقت القراءة: {when(data.generated_at)} <button type="button" className="btn-outline" onClick={load}>تحديث</button></p>
       <section className="admin-card" aria-labelledby="sys-run"><h2 id="sys-run">التشغيل</h2><dl>
         <Row label="البيئة" value={ENV_AR[data.environment]} />
-        <Row label="رقم النسخة" value={data.revision ? <Code>{data.revision}</Code> : T.unknown} note={data.revision ? null : T.noRevision} />
+        <Row label="رقم النسخة" value={data.revision ? <Sha sha={data.revision} /> : T.unknown} note={data.revision ? null : T.noRevision} />
         <Row label="قاعدة البيانات" value="تعمل" note={"زمن الاستجابة تقريبًا " + fmt(data.database.ms_approx) + " ملّي ثانية"} />
         <Row label="سياسة أمان المحتوى" value={data.security.csp === "enforce" ? "مفروضة" : "للتقرير فقط"} />
         <Row label="الفحص الآلي" value={T.unknown} note={T.ci} />
