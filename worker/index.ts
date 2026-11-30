@@ -3,6 +3,8 @@ import { runWithConnectorBinding } from "../lib/connector-context";
 import { sensitiveHeaders } from "../lib/response-headers";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 import { requestIdFrom, runWithRequestId, withRequestIdInError } from "../lib/request-id";
+import { reciteAlongEnabled } from "../lib/recite-along/config";
+import { PERMISSIONS_OFF, PERMISSIONS_RECITE, reciteAlongCsp } from "../lib/recite-along/headers";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 // shortcut: script-src has 'unsafe-inline' because the server renderer writes inline bootstrap and RSC data
@@ -23,6 +25,8 @@ const CSP = [
   "form-action 'self'",
   "object-src 'none'",
 ].join("; ");
+// RECITE_ALONG_ENABLED on (matrix F18 C1): wasm, worker and tilawa.dev downloads allowed, microphone for this origin only.
+const CSP_RECITE = reciteAlongCsp(CSP);
 const worker = {
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     let binding = ctx.props?.CONNECTORS;
@@ -69,11 +73,12 @@ const worker = {
       out.headers.set("X-Content-Type-Options", "nosniff");
       out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
       out.headers.set("X-Frame-Options", "SAMEORIGIN");
-      out.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+      const recite = reciteAlongEnabled(env);
+      out.headers.set("Permissions-Policy", recite ? PERMISSIONS_RECITE : PERMISSIONS_OFF);
       out.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
       // Report-only unless CSP_MODE=enforce. No report endpoint exists: violations show in the browser console only.
       const enforce = String((env as unknown as Record<string, unknown>).CSP_MODE || "").toLowerCase() === "enforce";
-      out.headers.set(enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", CSP);
+      out.headers.set(enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", recite ? CSP_RECITE : CSP);
       // Private responses are never cached by a shared cache; admin and account pages carry noindex (lib/response-headers.ts).
       sensitiveHeaders(out.headers, new URL(request.url).pathname);
       return out;

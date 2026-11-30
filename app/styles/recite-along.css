@@ -1,0 +1,23 @@
+/* Recite-along panel (matrix F18 C1). Theme colours, logical sides. One soft highlight when the place locks; none under
+   reduced motion. */
+.recite-along {
+  max-width: 1440px;
+  margin: 0 auto 60px;
+  padding: 24px 5%;
+  border-block-start: 1px solid var(--line);
+  color: var(--ink);
+}
+.recite-along h2 { display: flex; align-items: center; gap: 10px; font: 700 clamp(26px, 3vw, 34px)/1.4 'Amiri', serif; margin: 0 0 8px; }
+.recite-limits, .recite-privacy { color: var(--muted); line-height: 1.9; max-width: 75ch; margin-block: 0 12px; }
+.recite-error { color: var(--red); margin-block: 10px 0; }
+.recite-progress { display: flex; align-items: center; gap: 12px; margin-block-end: 12px; }
+.recite-progress progress { inline-size: min(320px, 60vw); block-size: 12px; accent-color: var(--green); }
+.recite-place { font: 700 24px/1.6 'IBM Plex Sans Arabic', sans-serif; padding: 12px 16px; border-radius: 12px; background: var(--surface-2); inline-size: fit-content; }
+.recite-place.is-locked { box-shadow: 0 0 0 3px var(--gold); transition: box-shadow var(--usam-motion-duration-hover) var(--usam-motion-easing-standard); }
+.recite-mistakes { padding-inline-start: 20px; line-height: 1.9; }
+.recite-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.recite-credits { margin-block-start: 16px; font-size: 13px; color: var(--muted); }
+.recite-credits a { color: var(--green); text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .recite-place.is-locked { transition: none; }
+}
