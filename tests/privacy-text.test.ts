@@ -21,6 +21,13 @@ describe("privacy text matches the code", () => {
   });
   it("correction reports are audit rows, so they stay after deletion, and the form says so before sending", () => {
     expect(read("app/api/corrections/route.ts")).toContain("action:\x27CORRECTION_REPORT\x27");
+    // Audit rows keep the actor id and the IP (source), and the text says so.
+    const report = read("app/api/corrections/route.ts");
+    expect(report).toContain("actorId:u.userId");
+    expect(report).toContain("source:clientIp(req)");
+    expect(text).toContain("معرّف حسابك وعنوان IP");
+    expect(text).toContain("مجزّأة");
+    expect(text).not.toContain("مشفرة");
     expect(CORRECTION_CONSENT_AR).toContain("حتى لو حذفت حسابك");
     const form = read("components/corrections.tsx");
     expect(form.indexOf("{CORRECTION_CONSENT_AR}")).toBeGreaterThan(-1);
