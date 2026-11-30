@@ -31,10 +31,10 @@ main:has(.admin-nav) {
   animation-delay: calc(var(--usam-motion-duration-stagger) * 2);
 }
 
-/* Cards come in one after another; after the eighth they all share the last delay. */
+/* Cards come in one after another, 40ms apart; from the eighth on they all share the next step (7 x 40ms), so there is no gap. */
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile) {
   animation: usam-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) backwards;
-  animation-delay: calc(var(--usam-motion-duration-stagger) * 8);
+  animation-delay: calc(var(--usam-motion-duration-stagger) * 7);
 }
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile):nth-child(1) { animation-delay: 0ms; }
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile):nth-child(2) { animation-delay: var(--usam-motion-duration-stagger); }
@@ -45,7 +45,7 @@ main:has(.admin-nav) {
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile):nth-child(7) { animation-delay: calc(var(--usam-motion-duration-stagger) * 6); }
 
 /* Hover and press: the 160ms timing and the standard curve on the parts that already move. */
-:is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .primary-nav a) {
+:is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .btn-outline, .btn-light, .primary-nav a) {
   transition-duration: var(--usam-motion-duration-hover);
   transition-timing-function: var(--usam-motion-easing-standard);
 }
@@ -58,7 +58,7 @@ main:has(.admin-nav) {
   :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile) {
     animation: none;
   }
-  :is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .primary-nav a) {
+  :is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .btn-outline, .btn-light, .primary-nav a) {
     transition: none;
   }
 }
