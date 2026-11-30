@@ -1,0 +1,44 @@
+/* NOOR-FE-02 slice 1 (matrix F02): one accent for actions, from the brand tokens in globals.css :root.
+   What a visitor sees: every main button (Start, header button) is the brand green and turns the deep green on hover
+   and press; the outline button gets a green edge and a pale green fill on hover; the light button (on the green game
+   panel) turns cream on hover. Pressing any of them settles it back down. Colours that were typed in by hand
+   (#11684f, #fff, #0d513d) now come from the tokens. No new colours. Every pair passes WCAG AA for text in the light
+   and the dark theme (tested from the real token values of both). */
+:root {
+  --usam-action: var(--green);
+  --usam-action-strong: var(--deep);
+  --usam-action-text: var(--surface);
+  --usam-action-soft: var(--surface-2);
+  --usam-action-on-surface: var(--deep);
+}
+/* Dark theme: --green is light there and --deep is near black, so the roles swap to keep text readable (PR 48 review). */
+:root[data-theme=dark] {
+  --usam-action: var(--green);
+  --usam-action-strong: var(--green-2);
+  --usam-action-text: var(--bg);
+  --usam-action-on-surface: var(--green);
+}
+
+.header-cta,
+.btn-primary {
+  background: var(--usam-action);
+  color: var(--usam-action-text);
+}
+.header-cta:hover,
+.btn-primary:hover {
+  background: var(--usam-action-strong);
+}
+.btn-outline:hover {
+  border-color: var(--usam-action);
+  background: var(--usam-action-soft);
+}
+.btn-light {
+  background: var(--surface);
+  color: var(--usam-action-on-surface);
+}
+.btn-light:hover {
+  background: var(--cream);
+}
+:is(.header-cta, .btn-primary, .btn-outline, .btn-light):active {
+  transform: none;
+}
