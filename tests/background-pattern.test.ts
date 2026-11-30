@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 const read = (f: string) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 const css = read("app/styles/pattern.css");
 const body = css.replace(/\/\*[\s\S]*?\*\//g, "");
-const tile = decodeURIComponent(/--usam-pattern-tile:\s*url\("data:image\/svg\+xml,([^"]+)"\)/.exec(body)?.[1] ?? "");
+const rawTile = /--usam-pattern-tile:\s*url\("data:image\/svg\+xml,([^"]+)"\)/.exec(body)?.[1] ?? "";
+const tile = decodeURIComponent(rawTile);
 
 describe("background pattern", () => {
   it("the layout loads it after the site styles and the motion pack", () => {
@@ -18,7 +19,8 @@ describe("background pattern", () => {
     expect(body).toContain("background-color: var(--usam-pattern-colour);");
     expect(body).toMatch(/[^-]mask-image: var\(--usam-pattern-tile\)/);
     expect(body).not.toMatch(/background-image/);
-    expect(body.replace(tile, "")).not.toMatch(/#[0-9a-f]{3,6}\b(?!,)/i);
+    expect(rawTile.length).toBeGreaterThan(0);
+    expect(body.replace(rawTile, "").replaceAll("linear-gradient(to bottom, #000, transparent)", "")).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i);
   });
   it("the tile is lines only: two squares making an eight-point star, no figures, no script, no remote file", () => {
     expect(tile).toMatch(/^<svg xmlns=.http:\/\/www\.w3\.org\/2000\/svg./);
@@ -39,8 +41,22 @@ describe("background pattern", () => {
   it("uses logical sides so it sits the same in RTL, skips admin pages, and is hidden in print and forced colours", () => {
     expect(body).toContain("inset-inline: 0;");
     expect(body).not.toMatch(/\b(left|right):/);
-    expect(body).toContain(".page-main:not(:has(.admin-nav))::before");
+    expect(body).toContain(".page-main:not(:has(.admin-shell-mark, .admin-nav))::before");
+    expect(body).not.toMatch(/\.page-main:not\(:has\(\.admin-nav\)\)/);
     expect(body).toMatch(/@media print\s*\{[^}]*display: none;/);
     expect(body).toMatch(/@media \(forced-colors: active\)\s*\{[^}]*display: none;/);
+  });
+  it("every admin page carries the mark from AdminShell before its nav loads, and the home page main has no page-main class", () => {
+    const shell = read("components/admin-shell.tsx");
+    const ret = shell.slice(shell.indexOf("return <>"));
+    expect(ret.indexOf("<span className=\"admin-shell-mark\" hidden />")).toBeGreaterThan(-1);
+    expect(ret.indexOf("admin-shell-mark")).toBeLessThan(ret.indexOf("items.length > 0"));
+    for (const f of ["admin-content", "admin-questions", "admin-users", "admin-audit", "admin-ai", "admin-kpis", "admin-settings"]) {
+      const src = read("components/" + f + ".tsx");
+      expect(src, f).toContain("<AdminShell");
+    }
+    const exp = read("components/experience.tsx");
+    const home = exp.slice(exp.indexOf("<main>"), exp.indexOf("<main>") + 80);
+    expect(home).toMatch(/^<main><section className="section intro-section">/);
   });
 });
