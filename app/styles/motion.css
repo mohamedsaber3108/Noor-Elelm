@@ -50,6 +50,24 @@ main:has(.admin-nav) {
   transition-timing-function: var(--usam-motion-easing-standard);
 }
 
+/* NOOR-FE-04 (matrix F04): page transitions. Links are native page loads (components/full-page-link.tsx), so this is a
+   cross-document view transition: the old page cross-fades into the new one and the header stays put, with no blank
+   frame between pages. Browsers without the feature load the page as before. Back and Forward stay native.
+   Only when the visitor has not asked for reduced motion; the root fade uses the page-fade token. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+.site-header {
+  view-transition-name: site-header;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--usam-motion-duration-page-fade);
+  animation-timing-function: var(--usam-motion-easing-standard);
+}
+
 @media (prefers-reduced-motion: reduce) {
   main,
   main:has(.admin-nav),
