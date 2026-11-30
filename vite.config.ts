@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import vinext from "vinext";
 import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
@@ -11,6 +12,12 @@ const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
 
 const { d1, r2 } = hostingConfig;
 
+// NOOR-ADM-05b: deploy/ec2/deploy.sh writes the release sha to ./REVISION before it builds. It becomes the BUILD_REVISION var
+// in dist/server/wrangler.json, so /admin/system always shows the sha of the running build and never a value set by hand.
+// No file (local builds, CI): no var, and the page says unknown.
+const buildRevision = existsSync("REVISION") ? readFileSync("REVISION", "utf8").trim().toLowerCase() : "";
+const revisionVars = /^[0-9a-f]{7,40}$/.test(buildRevision) ? { vars: { BUILD_REVISION: buildRevision } } : {};
+
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const managedLinux = readExecutionProfile() === "managed-linux";
@@ -19,6 +26,7 @@ const localBindingConfig = {
   ...(process.env.WORKER_NAME ? { name: process.env.WORKER_NAME } : {}),
   main: "./worker/index.ts",
   compatibility_flags: ["nodejs_compat"],
+  ...revisionVars,
   d1_databases: d1
     ? [
         {

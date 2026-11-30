@@ -16,16 +16,21 @@ type Env = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /**
- * The deploy commit, only when the runtime was given one (env REVISION) and it looks like a git sha.
- * deploy/ec2/deploy.sh writes the sha to a REVISION file in the release folder; the Worker cannot read that file,
- * so the service env must carry REVISION=<that sha> for this to show (see .env.example). Until then: unknown.
+ * The deploy commit of the running build: BUILD_REVISION, which vite.config.ts takes at build time from the REVISION file
+ * deploy/ec2/deploy.sh writes into each release before building. Never read from a hand-set env value. No file: unknown.
  */
 export function revisionFrom(env: Env): string | null {
-  const r = text(env.REVISION).toLowerCase();
+  const r = text(env.BUILD_REVISION).toLowerCase();
   return /^[0-9a-f]{7,40}$/.test(r) ? r : null;
 }
 
-export const environmentFrom = (env: Env): string => text(env.APP_ENV).toLowerCase() || "production";
+/** APP_ENV mapped to a fixed set; anything else is "other", so a raw value is never echoed to the page. */
+export const ENVIRONMENTS = ["production", "staging", "development", "test", "preview"] as const;
+export type Environment = (typeof ENVIRONMENTS)[number] | "other";
+export const environmentFrom = (env: Env): Environment => {
+  const e = text(env.APP_ENV).toLowerCase() || "production";
+  return (ENVIRONMENTS as readonly string[]).includes(e) ? (e as Environment) : "other";
+};
 export const cspModeFrom = (env: Env): "enforce" | "report-only" => (text(env.CSP_MODE).toLowerCase() === "enforce" ? "enforce" : "report-only");
 
 /** up_to_date: the newest applied is the newest shipped. behind: this build ships one not applied yet. ahead: the database has one newer than this build (after a rollback). */
