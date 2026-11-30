@@ -26,6 +26,32 @@ function Card({ href, ar, value }: { href?: string; ar: string; value: number | 
   return <div>{href ? <Link href={href}>{body}</Link> : body}</div>;
 }
 
+/** CSV export (NOOR-ADM-07, matrix A16): same numbers as this page, audited on the server before the file is sent. */
+export const EXPORT_TEXT = { button: "تنزيل التقرير (CSV)", busy: "جارٍ التحضير…", failed: "تعذر تنزيل التقرير. حاول مرة أخرى.", denied: "ليست لديك صلاحية لتنزيل التقرير." } as const;
+function ExportButton() {
+  const [state, setState] = useState<"idle" | "busy" | "failed" | "denied">("idle");
+  const run = async () => {
+    setState("busy");
+    try {
+      const r = await fetch("/api/admin/editorial/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (r.status === 401 || r.status === 403) { setState("denied"); return; }
+      if (!r.ok) throw Error();
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "noor-editorial.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setState("idle");
+    } catch { setState("failed"); }
+  };
+  return <p>
+    <button type="button" className="btn-outline" onClick={run} disabled={state === "busy"} aria-busy={state === "busy"}>{state === "busy" ? EXPORT_TEXT.busy : EXPORT_TEXT.button}</button>
+    {state === "failed" && <span role="alert"> {EXPORT_TEXT.failed}</span>}
+    {state === "denied" && <span role="alert"> {EXPORT_TEXT.denied}</span>}
+  </p>;
+}
+
 export function AdminEditorial() {
   const [data, setData] = useState<Data | null>(null), [state, setState] = useState<'loading' | 'denied' | 'ok' | 'error'>('loading');
   useEffect(() => {
@@ -46,6 +72,7 @@ export function AdminEditorial() {
     {state === 'loading' && <AdminState kind="loading" />}
     {state === 'error' && <AdminState kind="error" onRetry={() => location.reload()} />}
     {data && <>
+      <ExportButton />
       <AdminStatsTable caption="أرقام لوحة التحرير" rows={[
         ['مسودات مستوردة', data.content.imported], ['متاح في الأرشيف', data.content.available], ['منشور', data.publication.released],
         ...data.content.byStatus.map((s): [string, number] => ['الحالة: ' + statusAr(s.status), s.count]),
