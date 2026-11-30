@@ -99,6 +99,13 @@
       "when": 1795910820625,
       "tag": "0013_content_ai_assisted",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795966020881,
+      "tag": "0014_admin_ai_proposals",
+      "breakpoints": true
     }
   ]
 }

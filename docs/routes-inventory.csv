@@ -1,7 +1,10 @@
 path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limited,notes
 /api/account,api,GET|PATCH|POST|DELETE,app/api/account/route.ts,signed-in,-,n,y,y,PATCH renames (zod strips role); POST changes password and revokes sessions (6 per 15 min); DELETE needs the password (5 per 15 min) and refuses the last admin
 /api/admin/admin-requests,api,GET|POST,app/api/admin/admin-requests/route.ts,admin,isAdmin,y,y,n,POST needs step-up (password and reason); self-approval refused; denied calls audited as ADMIN_DENIED
-/api/admin/ai/tools,api,GET|POST,app/api/admin/ai/tools/route.ts,admin,isAdmin + per-tool permission (lib/admin-ai/run.ts),y,y,y,GET lists tools the role may use; POST runs one read tool; off by default (admin.ai_enabled); daily cap per admin; every call audited as AI_TOOL_CALL; denied calls audited
+/api/admin/ai/tools,api,GET|POST,app/api/admin/ai/tools/route.ts,admin,isAdmin + per-tool permission (lib/admin-ai/run.ts),y,y,y,GET lists tools the role may use; POST runs one read tool or stores a write proposal that changes nothing until confirmed; off by default (admin.ai_enabled); daily cap per admin; every call audited as AI_TOOL_CALL; denied calls audited
+/api/admin/ai/proposals,api,GET,app/api/admin/ai/proposals/route.ts,admin,isAdmin,y,-,n,the caller's own proposals only (newest 20) and the kill switch state; denied calls audited
+/api/admin/ai/proposals/[id]/confirm,api,POST,app/api/admin/ai/proposals/[id]/confirm/route.ts,admin,isAdmin + the tool's permission,y,y,n,runs one pending own proposal once; needs args_hash; kill switch checked first; every refusal has a contract error code; audited as AI_PROPOSAL_CONFIRMED
+/api/admin/ai/proposals/[id]/reject,api,POST,app/api/admin/ai/proposals/[id]/reject/route.ts,admin,isAdmin,y,y,n,cancels one pending own proposal; works while the assistant is off; audited as AI_PROPOSAL_REJECTED
 /api/admin/audit,api,GET,app/api/admin/audit/route.ts,admin,isAdmin,y,-,n,read-only; secret-looking detail keys redacted; denied calls audited
 /api/admin/audit/verify,api,GET,app/api/admin/audit/verify/route.ts,admin,isAdmin,y,-,n,read-only check of the audit hash chain; changes nothing; denied calls audited
 /api/admin/content/items,api,GET,app/api/admin/content/items/route.ts,staff,isReviewer,y,-,n,list of content items without body text; filters status and world; denied calls audited
@@ -71,6 +74,7 @@ path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limi
 /admin/editorial,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,editorial dashboard
 /admin/content,page,GET,components/experience.tsx,staff,isReviewer,y,-,-,content list; opens the editor with revisions and the AI-assisted declaration; no publish
 /admin/questions,page,GET,components/experience.tsx,staff,quiz.manage,y,-,-,question bank; approve needs quiz.approve (admin)
+/admin/ai,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,admin AI tool panel; read tools run at once; write tools make proposals that need Confirm; no model call
 /admin/kpis,page,GET,components/experience.tsx,admin,isAdmin,y,-,-,learner KPIs
 /worlds/[slug],page,GET,components/experience.tsx,public,-,n,-,-,slug must be a known world
 /worlds/[slug]/chapters/[n],page,GET,components/experience.tsx,public,-,n,-,-,n from 1 to the world's topic count

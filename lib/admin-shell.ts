@@ -17,6 +17,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin/users", label: "المستخدمون", permission: "users.manage" },
   { href: "/admin/kpis", label: "مؤشرات المتعلمين", permission: "users.manage" },
   { href: "/admin/audit", label: "سجل التدقيق", permission: "audit.read" },
+  { href: "/admin/ai", label: "المساعد الذكي", permission: "users.manage" },
   { href: "/admin/settings", label: "الإعدادات", permission: "settings.manage" },
 ];
 
