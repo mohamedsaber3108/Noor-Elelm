@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { clientIp, getCurrentUser, isAdmin, sameOrigin } from "@/app/auth";
+import { apiError } from "@/lib/api-error";
 import { AUDIT_UNAVAILABLE } from "@/lib/audit";
 import { getAllSettings, getModules, setSetting } from "@/lib/settings";
 
-const err = (error: string, status: number) => NextResponse.json({ error }, { status });
+const err = (error: string, status: number) => apiError(error, status);
 const NO_STORE = { "Cache-Control": "no-store" };
 
 /** GET -> every setting (value, default, who changed it and when) and the module registry. Admin with verified MFA. */

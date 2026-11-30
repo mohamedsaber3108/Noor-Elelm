@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from '@/components/full-page-link';
 import { AdminRequests } from '@/components/admin-requests';
 import { AdminExport } from '@/components/admin-export';
+import { AdminShell } from '@/components/admin-shell';
+import { AdminState, AdminStatsTable } from '@/components/admin-state';
 
-type U = { id: string; email: string; name: string; role: string; createdAt: string; lastLoginAt: string | null; coins: number; suspendedAt: number | null; staffNote: string | null };
+type U = { id: string; email: string; name: string; role: string; createdAt: string; lastLoginAt: string | null; coins: number; suspendedAt: number | null; staffNote: string | null; activeSessions?: number };
 type Data = { users: U[]; total: number; page: number; pageSize: number; stats: Record<string, number | Record<string, number>> };
 type Pending = { kind: 'role' | 'suspend' | 'reactivate' | 'erase'; id: string; name: string; role?: string; email?: string };
 const labels: [string, string][] = [
@@ -95,12 +96,16 @@ export function AdminUsers() {
     await act('PUT', { id, note }, 'تم حفظ الملاحظة.');
   }
 
-  if (state === 'denied') return <main className="page-main"><div className="page-hero"><h1>إدارة المستخدمين</h1></div><div className="empty-state">هذه الصفحة للمديرين فقط. <Link href="/login?return_to=%2Fadmin%2Fusers">تسجيل الدخول</Link></div></main>;
+  if (state === 'denied') return <main className="page-main"><AdminShell><div className="page-hero"><h1>إدارة المستخدمين</h1></div><AdminState kind="denied" loginHref="/login?return_to=%2Fadmin%2Fusers" /></AdminShell></main>;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  return <main className="page-main"><div className="page-hero"><span className="eyebrow">الإدارة</span><h1>المستخدمون والإحصاءات</h1><p>بيانات حقيقية من قاعدة البيانات. تغيير الدور وإيقاف الحساب يحتاجان كلمة مرورك وسببًا، ويُسجَّلان في سجل التدقيق.</p></div>
-    <nav className="admin-nav" aria-label="أقسام الإدارة"><Link href="/admin">المراجعة</Link> · <Link href="/admin/corrections">البلاغات</Link> · <Link href="/admin/infographics">الإنفوجرافيك</Link> · <Link href="/admin/settings">الإعدادات</Link> · <Link href="/admin/audit">سجل التدقيق</Link> · <Link href="/admin/editorial">لوحة التحرير</Link></nav>
-    {state === 'error' && <div role="alert" className="error-note">تعذر تحميل البيانات.</div>}
-    {data && <div className="admin-stats">{labels.map(([k, l]) => <div key={k}><span>{l}</span><strong>{String(data.stats[k] ?? 0)}</strong></div>)}</div>}
+  return <main className="page-main"><AdminShell><div className="page-hero"><span className="eyebrow">الإدارة</span><h1>المستخدمون والإحصاءات</h1><p>بيانات حقيقية من قاعدة البيانات. تغيير الدور وإيقاف الحساب يحتاجان كلمة مرورك وسببًا، ويُسجَّلان في سجل التدقيق.</p></div>
+    {state === 'loading' && !data && <AdminState kind="loading" />}
+    {state === 'error' && !data && <AdminState kind="error" onRetry={load} />}
+    {state === 'error' && data && <AdminState kind="stale" onRetry={load} />}
+    {data && <>
+      <div className="admin-stats">{labels.map(([k, l]) => <div key={k}><span>{l}</span><strong>{typeof data.stats[k] === 'number' ? String(data.stats[k]) : '—'}</strong></div>)}</div>
+      <AdminStatsTable caption="إحصاءات المستخدمين" rows={labels.map(([k, l]): [string, number | null] => [l, typeof data.stats[k] === 'number' ? data.stats[k] as number : null])} />
+    </>}
     {msg && <p role={msgErr ? 'alert' : 'status'} className={msgErr ? 'error-note' : undefined}>{msg}</p>}
     {pending && <form className="correction-panel" aria-labelledby="stepup-title" onSubmit={confirm} onKeyDown={e => { if (e.key === 'Escape') closeForm(pending); }}>
       <h2 id="stepup-title">{formTitle[pending.kind]}</h2>
@@ -123,7 +128,11 @@ export function AdminUsers() {
         <td>{u.suspendedAt ? <strong>موقوف</strong> : 'نشط'}</td>
         <td>{u.coins}</td><td dir="ltr">{u.lastLoginAt?.slice(0, 16) ?? '—'}</td>
         <td>
-          <button className="btn-outline" onClick={() => act('DELETE', { id: u.id }, 'تم إنهاء جلسات المستخدم.')}>إنهاء الجلسات</button>
+          <button className="btn-outline" onClick={() => {
+            // U3-04: the confirmation shows how many sessions will end (the same count goes in the audit row).
+            const n = u.activeSessions;
+            if (window.confirm((typeof n === 'number' ? 'سيُنهى ' + n.toLocaleString('ar-EG') + ' جلسة نشطة لـ ' : 'إنهاء جلسات ') + u.name + '؟ يُسجَّل الإجراء في سجل التدقيق.')) act('DELETE', { id: u.id }, 'تم إنهاء جلسات المستخدم.');
+          }}>إنهاء الجلسات</button>
           <button ref={el => { suspendButtons.current[u.id] = el; }} className="btn-outline" aria-label={(u.suspendedAt ? 'إعادة تفعيل حساب ' : 'إيقاف حساب ') + u.name} onClick={() => open({ kind: u.suspendedAt ? 'reactivate' : 'suspend', id: u.id, name: u.name })}>{u.suspendedAt ? 'إعادة التفعيل' : 'إيقاف'}</button>
           {u.role !== 'admin' && <button ref={el => { eraseButtons.current[u.id] = el; }} className="btn-outline" aria-label={'حذف حساب ' + u.name} onClick={() => open({ kind: 'erase', id: u.id, name: u.name, email: u.email })}>حذف الحساب</button>}
           {u.role !== 'learner' && <button className="btn-outline" aria-label={'إعادة ضبط التحقق بخطوتين لـ ' + u.name} onClick={() => { if (window.confirm('إعادة ضبط التحقق بخطوتين لهذا المستخدم؟ سيُنهى دخوله ويُسجَّل الإجراء.')) act('PUT', { id: u.id, resetMfa: true }, 'تمت إعادة ضبط التحقق بخطوتين.'); }}>إعادة ضبط التحقق</button>}
@@ -137,5 +146,5 @@ export function AdminUsers() {
       {data.users.length === 0 && <tr><td colSpan={7}>لا نتائج.</td></tr>}
     </tbody></table></div>}
     <div className="admin-pager"><button className="btn-outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>السابق</button><span>{page} / {pages}</span><button className="btn-outline" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>التالي</button></div>
-  </main>;
+  </AdminShell></main>;
 }

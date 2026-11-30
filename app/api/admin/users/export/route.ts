@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { clientIp, getCurrentUser, isAdmin, sameOrigin } from "@/app/auth";
+import { apiError } from "@/lib/api-error";
 import { AUDIT_UNAVAILABLE, auditStatement, runAudited } from "@/lib/audit";
 import { auditAdminDenied } from "@/lib/audit-denied";
 import { stepUp } from "@/lib/step-up";
@@ -18,7 +19,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export const EXPORT_MAX = 50_000;
 export const EXPORT_COLUMNS = ["id", "email", "name", "role", "status", "email_verified", "created_at", "last_login_at", "coins"] as const;
 
-const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NO_STORE });
+const err = (error: string, status: number) => apiError(error, status, {}, NO_STORE);
 const schema = z.object({ password: z.string().max(200).optional(), reason: z.string().max(1000).optional() });
 
 type Row = {
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest) {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="noor-users-${day}.csv"`,
       "X-Content-Type-Options": "nosniff",
+      "X-Export-Rows": String(out.length), // U3-04: how many rows the file holds (the audit row has the same count)
       ...(truncated ? { "X-Export-Truncated": "1" } : {}),
     },
   });

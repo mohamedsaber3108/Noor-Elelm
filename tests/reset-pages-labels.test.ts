@@ -16,3 +16,29 @@ describe("reset pages: bilingual labels", () => {
     for (const l of labels) expect(l).not.toContain(" / ");
   });
 });
+
+// N-25a (Q25 default): only Arabic has content, so only Arabic can be chosen; the page always stays lang=ar dir=rtl.
+describe("N-25a: language switch and Arabic letter spacing", () => {
+  const exp = readFileSync(new URL("../components/experience.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  it("disables every language except Arabic and labels them Arabic only for now", () => {
+    expect(exp).toContain("disabled={code!=='ar'}");
+    expect(exp).toContain("(متاح بالعربية فقط حاليًا)");
+    expect(exp).not.toContain("Arabic only for now");
+    expect(exp).toContain('aria-label="اللغة: العربية فقط حاليًا"');
+  });
+  it("never restores a saved non-Arabic choice and shows no translation bar", () => {
+    expect(exp).not.toMatch(/localStorage\.getItem\('nai-locale'\)/);
+    expect(exp).toContain("localStorage.removeItem('nai-locale')");
+    expect(css).not.toContain("translation-note");
+    expect(exp).not.toContain("translation-note");
+  });
+  it("keeps lang=ar and dir=rtl on the page", () => {
+    expect(layout).toContain("<html lang=\"ar\" dir=\"rtl\">");
+  });
+  it("has no negative letter-spacing (it breaks Arabic letter joining)", () => {
+    expect(exp).not.toMatch(/letterSpacing:\s*['"]?-/);
+    expect(css).not.toMatch(/letter-spacing:\s*-/);
+  });
+});

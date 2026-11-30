@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getCurrentUser, isAdmin } from "@/app/auth";
 import { SECRET_KEY, verifyAuditChain } from "@/lib/audit";
+import { apiError } from "@/lib/api-error";
 import { auditAdminDenied } from "@/lib/audit-denied";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -10,7 +11,7 @@ const DEFAULT_PAGE = 50;
 const MAX_PAGE = 100;
 const DETAIL_MAX = 500;
 
-const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NO_STORE });
+const err = (error: string, status: number) => apiError(error, status, {}, NO_STORE);
 
 // UTC ISO date or date-time. A value without a zone is read as UTC.
 const ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;

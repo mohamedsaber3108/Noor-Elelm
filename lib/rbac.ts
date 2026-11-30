@@ -24,14 +24,16 @@ export const CATALOGUE = {
   "users.manage": { resource: "users", action: "manage", scope: "all" },
   "settings.manage": { resource: "settings", action: "manage", scope: "all" },
   "audit.read": { resource: "audit", action: "read", scope: "all" },
+  "quiz.manage": { resource: "quiz", action: "manage", scope: "all" },
+  "quiz.approve": { resource: "quiz", action: "approve", scope: "all" },
 } as const satisfies Record<string, Permission>;
 
 export type PermissionKey = keyof typeof CATALOGUE;
 
 const EDITORIAL: readonly PermissionKey[] = [
   "archive.read_full", "content.import", "content.edit", "review.read", "review.record",
-  "corrections.manage", "visuals.read_queue", "editorial.read_dashboard",
-];
+  "corrections.manage", "visuals.read_queue", "editorial.read_dashboard", "quiz.manage",
+]; // quiz.approve is admin only (it is in ALL, not here): default taken, owner may change
 const ALL = Object.keys(CATALOGUE) as PermissionKey[];
 
 export const ROLES = ["learner", "researcher", "fact_checker", "language_editor", "scholar", "publisher", "reviewer", "admin"] as const;

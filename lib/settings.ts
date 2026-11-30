@@ -25,6 +25,8 @@ export const REGISTRATION_NOTE_EN = "Registration is temporarily closed. Existin
 export const SETTINGS = {
   "feature.game_enabled": { schema: z.boolean(), default: true as boolean | string },
   "feature.corrections_enabled": { schema: z.boolean(), default: true as boolean | string },
+  // Admin AI kill switch (NOOR-ADM-AI-01). Default OFF. Not a public key: it never reaches getPublicSettings.
+  "admin.ai_enabled": { schema: z.boolean(), default: false as boolean | string },
   "site.pricing_note_ar": { schema: plain, default: PRICING_NOTE_AR as boolean | string },
   "site.pricing_note_en": { schema: plain, default: PRICING_NOTE_EN as boolean | string },
   "site.registration_note_ar": { schema: plain, default: REGISTRATION_NOTE_AR as boolean | string },
