@@ -2,7 +2,8 @@
    What a visitor sees: each page fades and rises in (250ms; admin 150ms), the page title and its
    line follow, and cards come in one after another (40ms apart). Hover on cards and buttons is 160ms.
    Under prefers-reduced-motion nothing moves: the tokens drop to 0.01ms and the rules below are switched off.
-   No figures, no cursor effects, no endless loops. Rise is vertical only, so it reads the same in RTL. */
+   No figures, no cursor effects, no endless loops. Rise is vertical only, so it reads the same in RTL.
+   Fill mode is backwards: after the entry the animation lets go, so hover lifts on cards still work. */
 
 @keyframes usam-rise {
   from { opacity: 0; transform: translateY(var(--usam-motion-distance-rise)); }
@@ -15,7 +16,7 @@
 
 /* Page entry. Each route mounts a new main, so the entry plays on every page change. */
 main {
-  animation: usam-fade var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) both;
+  animation: usam-fade var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) backwards;
 }
 main:has(.admin-nav) {
   animation-duration: var(--usam-motion-duration-page-fade-admin);
@@ -24,7 +25,7 @@ main:has(.admin-nav) {
 /* Page title, then its line. */
 .page-hero > h1,
 .page-hero > p {
-  animation: usam-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) both;
+  animation: usam-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) backwards;
 }
 .page-hero > p {
   animation-delay: calc(var(--usam-motion-duration-stagger) * 2);
@@ -32,7 +33,7 @@ main:has(.admin-nav) {
 
 /* Cards come in one after another; after the eighth they all share the last delay. */
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile) {
-  animation: usam-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) both;
+  animation: usam-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) backwards;
   animation-delay: calc(var(--usam-motion-duration-stagger) * 8);
 }
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile):nth-child(1) { animation-delay: 0ms; }

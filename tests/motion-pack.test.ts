@@ -41,6 +41,15 @@ describe("motion pack values", () => {
   });
 });
 
+describe("hover still works after the entry", () => {
+  it("uses fill mode backwards only, so the entry never holds a transform over the hover lift", () => {
+    const fills = [...main.matchAll(/animation:[^;]*;/g)].map((m) => m[0]);
+    expect(fills.length).toBeGreaterThan(0);
+    for (const f of fills) { expect(f, f).toMatch(/\bbackwards;$/); expect(f, f).not.toMatch(/\b(both|forwards);$/); }
+    expect(main).not.toMatch(/animation-fill-mode/);
+  });
+});
+
 describe("reduced motion", () => {
   it("switches off every animation and transition the pack adds", () => {
     expect(reduceStart).toBeGreaterThan(0);
