@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { THEME_BOOT } from "@/lib/theme";
 import "./styles/motion-tokens.css";
 import "./globals.css";
+import "./styles/a11y.css";
 import "./styles/motion.css";
 import "./styles/pattern.css";
 import "./styles/home-intro.css";
