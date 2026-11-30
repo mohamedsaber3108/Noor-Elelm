@@ -41,7 +41,7 @@ describe("focus ring", () => {
     const bg = /background:([^;]+)/.exec(block)?.[1] ?? "";
     return [...bg.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0]).concat(/var\(--forest\)/.test(bg) ? [theme.deep] : []);
   };
-  const FIXED_LIGHT = [".hero-panel", ".feature-visual", ".path-two", ".info-design", ".kids-banner", ".review-warning", ".info-poster"];
+  const FIXED_LIGHT = [".hero-panel", ".feature-visual", ".path-one", ".path-two", ".path-three", ".info-design", ".kids-banner", ".review-warning", ".info-poster"];
   for (const [name, theme] of [["light", light], ["dark", dark]] as const) {
     it(name + " theme: inside each dark green panel the gold ring is 3:1 or more against every colour of that panel", () => {
       const ring = token(theme, mine["usam-focus-on-dark"]);
