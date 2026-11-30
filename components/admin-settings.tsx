@@ -15,6 +15,7 @@ const L: Record<string, string> = {
   'points.first_correct': 'نقاط أول إجابة صحيحة عن كل سؤال (النقاط ليست مالًا؛ ٠ يوقف منح نقاط جديدة)',
   'site.pricing_note_ar': 'نص صفحة الأسعار (عربي)',
   'site.pricing_note_en': 'نص صفحة الأسعار (إنجليزي)',
+  'site.free_tier_note_ar': 'سطر الخطة المجانية في صفحة الأسعار (كلمات فقط، بلا أرقام أو أسعار)',
   'site.registration_note_ar': 'إشعار إغلاق التسجيل (عربي)',
   'site.registration_note_en': 'إشعار إغلاق التسجيل (إنجليزي)',
 };

@@ -19,6 +19,8 @@ const plain = z.string().trim().min(1).max(500)
 
 export const PRICING_NOTE_AR = "الخطط المدفوعة غير معروضة حاليًا. المعرفة الأساسية متاحة مجانًا حاليًا، ولا يوجد بيع أو دفع الآن.";
 export const PRICING_NOTE_EN = "Not available yet. Basic knowledge is free for now.";
+/** Free tier line on /pricing (order 019 O19-10d): words only. No price is typed in the frontend; prices will come only from the shared packages service. */
+export const FREE_TIER_NOTE_AR = "بلا دفع حاليًا";
 export const REGISTRATION_NOTE_AR = "التسجيل مغلق مؤقتًا. يمكن لأصحاب الحسابات الحالية تسجيل الدخول.";
 export const REGISTRATION_NOTE_EN = "Registration is temporarily closed. Existing account holders can still sign in.";
 
@@ -34,6 +36,8 @@ export const SETTINGS = {
   "points.first_correct": { schema: z.enum(POINTS_CHOICES), default: "1" as boolean | string },
   "site.pricing_note_ar": { schema: plain, default: PRICING_NOTE_AR as boolean | string },
   "site.pricing_note_en": { schema: plain, default: PRICING_NOTE_EN as boolean | string },
+  // No digits: a price must never be typed in here (O19-10d); prices come only from the shared packages service.
+  "site.free_tier_note_ar": { schema: plain.refine((s) => !/[0-9\u0660-\u0669\u06F0-\u06F9]/.test(s), "NO_PRICE"), default: FREE_TIER_NOTE_AR as boolean | string },
   "site.registration_note_ar": { schema: plain, default: REGISTRATION_NOTE_AR as boolean | string },
   "site.registration_note_en": { schema: plain, default: REGISTRATION_NOTE_EN as boolean | string },
 } as const;
