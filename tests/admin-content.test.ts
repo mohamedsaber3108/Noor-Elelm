@@ -56,6 +56,15 @@ describe("edit, revisions and the AI-assisted declaration", () => {
     for (const r of j.revisions) { expect(r.actor_id).toBe(u.id); expect(r.actor_name).toBe("User reviewer"); expect(r.created_at).toBeTruthy(); }
     expect(await count("SELECT COUNT(*) AS n FROM content_revisions WHERE content_id='c1'")).toBe(2);
   });
+  it("an edit keeps the stored status and the reply reports that status, not a fixed value", async () => {
+    await signIn("reviewer");
+    await seed("c1", { status: "IMPORTED" });
+    const res = await edit({ id: "c1", revision: 1, title: "أ", body: "أ" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ revision: 2, status: "IMPORTED", publication: "NONE" });
+    const row = await db().prepare("SELECT status FROM content_items WHERE id=?").bind("c1").first<{ status: string }>();
+    expect(row?.status).toBe("IMPORTED");
+  });
   it("a stale edit is refused with 409 and makes no revision", async () => {
     await signIn("reviewer");
     await seed("c1");
