@@ -4,6 +4,7 @@ import {clientIp,getCurrentUser,isReviewer,sameOrigin} from '@/app/auth';
 import {AUDIT_UNAVAILABLE,auditStatement,runAudited} from '@/lib/audit';
 import {featureOn} from '@/lib/settings';
 import records from '@/data/archive-summaries.json';
+import {triageByReport} from '@/lib/corrections';
 
 const known = new Set((records as {id:string}[]).map(x=>x.id));
 
@@ -29,6 +30,8 @@ export async function POST(req:NextRequest){if(!sameOrigin(req))return NextRespo
 export async function GET(){
   const u=await getCurrentUser();if(!u||!isReviewer(u))return NextResponse.json({error:'REVIEWER_ACCESS_REQUIRED'},{status:403});
   if(!env.DB)return NextResponse.json({error:'DATABASE_UNAVAILABLE'},{status:503});
-  const rows=await env.DB.prepare("SELECT id,target_id,detail_json,created_at FROM audit_events WHERE action='CORRECTION_REPORT' ORDER BY created_at DESC LIMIT 100").all();
-  return NextResponse.json({reports:rows.results});
+  const rows=await env.DB.prepare("SELECT id,target_id,detail_json,created_at FROM audit_events WHERE action='CORRECTION_REPORT' ORDER BY created_at DESC LIMIT 100").all<{id:string}>();
+  // NOOR-ADM-09: each report carries its latest triage (no triage row = OPEN).
+  const triage=await triageByReport(env.DB);
+  return NextResponse.json({reports:rows.results.map(r=>{const t=triage.get(r.id);return {...r,status:t?.status??'OPEN',triage_note:t?.note??'',triaged_at:t?.at??null}})});
 }
