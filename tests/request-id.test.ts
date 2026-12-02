@@ -214,6 +214,6 @@ describe("count of affected rows before and after a bulk or destructive action",
     const read = (f: string) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
     expect(read("components/admin-export.tsx")).toContain("عدد المستخدمين في الملف");
     expect(read("components/admin-users.tsx")).toContain("u.activeSessions");
-    expect(read("components/admin-users.tsx")).toContain("window.confirm((typeof n === 'number'");
+    expect(read("components/admin-users.tsx")).toContain("await askConfirm({ message: (typeof n === 'number'"); // the Arabic confirm dialog (S02) shows the count
   });
 });
