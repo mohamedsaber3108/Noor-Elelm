@@ -30,7 +30,7 @@ describe("UsamLogo", () => {
     expect(footer).toContain("<UsamLogo");
   });
   it("wraps every page in the header and footer", () => {
-    expect(exp).toContain("<AppHeader dark={dark} setDark={setDark}/>{page}<Footer/>");
+    expect(exp).toContain("<AppHeader dark={dark} setDark={setDark}/><div id=\"main-content\" tabIndex={-1}>{page}</div><Footer/>"); // the page sits in the skip-link target (F10 follow-up)
   });
   it("keeps a compact USAM logo in the header on phones (order 017: every page, most users on mobile)", () => {
     const header = exp.slice(exp.indexOf("function AppHeader"), exp.indexOf("function SectionTitle"));

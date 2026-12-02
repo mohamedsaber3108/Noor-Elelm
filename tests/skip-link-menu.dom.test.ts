@@ -1,0 +1,67 @@
+import { act, createElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mount, type Mounted } from "./dom";
+
+// F10 follow-up from the PR 73 judges: a skip link to the main content (WCAG 2.4.1),
+// and Esc closes the phone menu and gives focus back to the menu button.
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }), useSearchParams: () => new URLSearchParams() }));
+
+let m: Mounted | undefined;
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({}), { status: 401, headers: { "Content-Type": "application/json" } })));
+});
+afterEach(() => { m?.unmount(); m = undefined; vi.unstubAllGlobals(); });
+
+const render = async () => {
+  const { default: Experience } = await import("@/components/experience");
+  m = await mount(createElement(Experience));
+  return m.container;
+};
+const menuButton = (c: HTMLElement) => c.querySelector("button.mobile-menu") as HTMLButtonElement;
+const press = async (key: string) => { await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); }); };
+
+describe("skip link and phone menu keys (DOM render)", () => {
+  it("puts a skip link first, before the header, pointing at the page content", async () => {
+    const c = await render();
+    const first = c.querySelector("a, button, input, select, textarea") as HTMLAnchorElement;
+    expect(first.className).toBe("skip-link");
+    expect(first.getAttribute("href")).toBe("#main-content");
+    expect(first.textContent).toBe("انتقل إلى المحتوى الرئيسي");
+    expect(first.compareDocumentPosition(c.querySelector("header")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("the target holds the page and can take focus, so the next Tab starts inside the page", async () => {
+    const c = await render();
+    const target = c.querySelector("#main-content") as HTMLElement;
+    expect(target.getAttribute("tabindex")).toBe("-1");
+    expect(target.querySelector("main")).not.toBeNull();
+    expect(target.querySelector("header")).toBeNull();
+    expect(target.querySelector("footer")).toBeNull();
+    target.focus();
+    expect(document.activeElement).toBe(target);
+  });
+  it("Esc closes the open phone menu and gives focus back to the menu button", async () => {
+    const c = await render();
+    const btn = menuButton(c);
+    expect(btn.getAttribute("aria-controls")).toBe("mobile-panel");
+    await act(async () => { btn.click(); });
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    const panel = c.querySelector("#mobile-panel") as HTMLElement;
+    expect(panel).not.toBeNull();
+    (panel.querySelector("a") as HTMLAnchorElement).focus();
+    await press("Escape");
+    expect(c.querySelector("#mobile-panel")).toBeNull();
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(btn);
+  });
+  it("other keys leave the menu open, and Esc does nothing while it is closed", async () => {
+    const c = await render();
+    const btn = menuButton(c);
+    await press("Escape");
+    expect(c.querySelector("#mobile-panel")).toBeNull();
+    expect(document.activeElement).not.toBe(btn); // closed menu: Esc does not move focus
+    await act(async () => { btn.click(); });
+    await press("Enter");
+    await press("Tab");
+    expect(c.querySelector("#mobile-panel")).not.toBeNull();
+  });
+});
