@@ -48,3 +48,13 @@ input:not([type=checkbox]):not([type=radio]):not([type=hidden]) {
 #main-content:focus {
   outline: none;
 }
+/* Keep the skip target clear of the sticky header (PR 75 judges). AppHeader writes the header's real height,
+   staff notice row included, to --noor-header-block; the fallbacks are the header alone (82 px + 1 px border, 68 + 1 on phones). */
+#main-content {
+  scroll-margin-block-start: calc(var(--noor-header-block, 83px) + 13px);
+}
+@media (max-width: 600px) {
+  #main-content {
+    scroll-margin-block-start: calc(var(--noor-header-block, 69px) + 11px);
+  }
+}

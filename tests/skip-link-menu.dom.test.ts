@@ -39,6 +39,12 @@ describe("skip link and phone menu keys (DOM render)", () => {
     target.focus();
     expect(document.activeElement).toBe(target);
   });
+  it("writes the real header height (staff notice row included) for the skip target's scroll margin", async () => {
+    const c = await render();
+    const header = c.querySelector("header") as HTMLElement;
+    expect(header.querySelector(".staff-notice-row")).not.toBeNull(); // the notice row is inside the measured header
+    expect(document.documentElement.style.getPropertyValue("--noor-header-block")).toBe(header.offsetHeight + "px");
+  });
   it("Esc closes the open phone menu and gives focus back to the menu button", async () => {
     const c = await render();
     const btn = menuButton(c);
@@ -68,6 +74,18 @@ describe("skip link and phone menu keys (DOM render)", () => {
     m!.unmount(); m = undefined;
     expect(keydowns(remove)).toBe(removedBefore + 1);
     add.mockRestore(); remove.mockRestore();
+  });
+  it("Esc on the language select inside the menu is left to the select, and the menu stays open", async () => {
+    const c = await render();
+    await act(async () => { menuButton(c).click(); });
+    const select = c.querySelector("#mobile-panel select") as unknown as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    select.focus();
+    await act(async () => { select.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(c.querySelector("#mobile-panel")).not.toBeNull();
+    expect(document.activeElement).toBe(select);
+    await press("Escape"); // Esc anywhere else still closes it
+    expect(c.querySelector("#mobile-panel")).toBeNull();
   });
   it("other keys leave the menu open, and Esc does nothing while it is closed", async () => {
     const c = await render();
