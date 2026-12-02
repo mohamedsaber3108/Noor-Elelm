@@ -24,10 +24,10 @@ describe("accessibility floor", () => {
     expect(css).not.toMatch(/animation|transition/);
     expect(css).not.toMatch(/\b(margin|padding)-(left|right)\b/);
   });
-  it("digit rule (Q16 default): the price uses a Western digit", () => {
+  it("digit rule (Q16 default): no typed price is left on /pricing", () => {
     const e = read("components/experience.tsx");
-    expect(e).toContain("<strong><bdi>0</bdi> جنيه</strong>");
-    expect(e).not.toContain("٠ جنيه");
+    // O19-10d replaced the typed price with a settings line that refuses digits; no price, in either digit form.
+    expect(e).not.toMatch(/[0-9\u0660-\u0669]\s*(<\/bdi>)?\s*جنيه/);
   });
   it("the e2e spec covers reading and main pages at 320px and 640px (200% zoom)", () => {
     const s = read("e2e/a11y.spec.ts");
