@@ -1,0 +1,43 @@
+/* noor design tokens (matrix S01). One place for role names, spacing, radii and type. Brand colours are kept:
+   every colour role points at an existing brand variable from globals.css, so light and night themes follow by
+   themselves and no new colour is added. Values follow the 4/8 px scale. Motion lives in motion-tokens.css.
+   Pages move to these names little by little; nothing here changes how a page looks today. */
+:root {
+  /* Colour roles */
+  --noor-surface: var(--surface);
+  --noor-surface-raised: var(--surface-2);
+  --noor-page: var(--bg);
+  --noor-text: var(--ink);
+  --noor-text-muted: var(--muted);
+  --noor-border: var(--line);
+  --noor-accent: var(--green);
+  --noor-accent-strong: var(--green-2);
+  --noor-highlight: var(--gold);
+  --noor-danger: var(--red);
+  --noor-shadow: var(--shadow);
+
+  /* Spacing: 4 px steps */
+  --noor-space-1: 4px;
+  --noor-space-2: 8px;
+  --noor-space-3: 12px;
+  --noor-space-4: 16px;
+  --noor-space-5: 24px;
+  --noor-space-6: 32px;
+  --noor-space-7: 48px;
+  --noor-space-8: 64px;
+
+  /* Radii */
+  --noor-radius-sm: 8px;
+  --noor-radius-md: 12px;
+  --noor-radius-lg: 18px;
+  --noor-radius-pill: 999px;
+
+  /* Type: the self-hosted families (fonts.css) and a small size scale */
+  --noor-font-ui: 'IBM Plex Sans Arabic', Tahoma, sans-serif;
+  --noor-font-display: 'Amiri', serif;
+  --noor-font-latin: Inter, sans-serif;
+  --noor-text-sm: 13px;
+  --noor-text-md: 16px;
+  --noor-text-lg: 18px;
+  --noor-text-xl: clamp(28px, 3vw, 38px);
+}
