@@ -15,7 +15,7 @@ const LIST = {
     { id: "c1", title: "سيرة مختصرة", world: "sirah", status: "NEEDS_REVIEW", revision: 3, aiAssisted: true, updatedAt: null },
     { id: "c2", title: "مادة أخرى", world: "prophets", status: "SOMETHING_NEW", revision: 1, aiAssisted: false, updatedAt: null },
   ],
-  total: 2, page: 1, pageSize: 20, statuses: ["NEEDS_REVIEW", "SOMETHING_NEW"], worlds: ["sirah", "prophets"],
+  total: 30, page: 1, pageSize: 25, statuses: ["NEEDS_REVIEW", "SOMETHING_NEW"], worlds: ["sirah", "prophets"],
 };
 const ITEM = { item: { id: "c1", title: "سيرة مختصرة", body: "نص المسودة", revision: 3, source_file_id: "f", source_locator: "l", ai_assisted: 1 }, revisions: [{ id: "r2", revision: 2, title: "قديم", created_at: "2026-11-30", actor_name: "محرر", ai_assisted: 0 }] };
 
@@ -29,7 +29,7 @@ function server(opts: { list?: number; put?: () => Response } = {}) {
     if (url.startsWith("/api/auth/session")) return json(200, { user: { role: "admin" } });
     if (url.startsWith("/api/admin/content/items")) return opts.list ? json(opts.list, {}) : json(200, LIST);
     if (url.startsWith("/api/admin/content?id=")) return json(200, ITEM);
-    if (url === "/api/admin/content" && method === "PUT") return opts.put ? opts.put() : json(200, { ok: true });
+    if (url === "/api/admin/content" && method === "PUT") return opts.put ? opts.put() : json(200, { id: "c1", revision: 4, status: "NEEDS_REVIEW", publication: "NONE", aiAssisted: true }); // the real success body
     return json(404, {});
   }));
   return calls;
@@ -56,6 +56,8 @@ describe("content admin (DOM render)", () => {
   it("a filter change asks the server again with that status and goes back to page 1", async () => {
     const calls = server();
     m = await mount(createElement(AdminContent));
+    await click([...m.container.querySelectorAll(".admin-pager button")].find((b) => b.textContent === "التالي") as HTMLButtonElement);
+    expect(lists(calls).at(-1)!.url).toContain("page=2");
     await choose(m.container.querySelector("select") as HTMLSelectElement, "NEEDS_REVIEW");
     const last = lists(calls).at(-1)!.url;
     expect(last).toContain("status=NEEDS_REVIEW");
@@ -91,12 +93,35 @@ describe("content admin (DOM render)", () => {
     expect(save.disabled).toBe(true);
   });
   it("explains the AI flag rule when the server refuses to drop the flag without a text change", async () => {
-    server({ put: () => json(400, { error: "AI_FLAG_NEEDS_TEXT_CHANGE" }) });
+    const calls = server({ put: () => json(400, { error: "AI_FLAG_NEEDS_TEXT_CHANGE" }) });
     m = await mount(createElement(AdminContent));
     const editor = await openEditor(m.container);
     await click(editor.querySelector("input[type=checkbox]") as HTMLInputElement);
     await click([...editor.querySelectorAll("button")].find((b) => b.textContent?.startsWith("احفظ نسخة جديدة"))!);
+    expect((calls.find((c) => c.method === "PUT")!.body as Record<string, unknown>).aiAssisted).toBe(false);
     expect(statusTexts(editor).join(" ")).toContain("لا يُزال إقرار «بمساعدة الذكاء الاصطناعي» دون تعديل العنوان أو النص");
+  });
+  it("says the save did not happen on a revision conflict, and keeps the edit", async () => {
+    server({ put: () => json(409, { error: "REVISION_CONFLICT" }) });
+    m = await mount(createElement(AdminContent));
+    const editor = await openEditor(m.container);
+    await type(editor.querySelector("textarea")!, "تعديل لم يُحفظ");
+    await click([...editor.querySelectorAll("button")].find((b) => b.textContent?.startsWith("احفظ نسخة جديدة"))!);
+    expect(statusTexts(editor).join(" ")).toContain("لم تُحفظ التغييرات");
+    expect(editor.querySelector("textarea")!.value).toBe("تعديل لم يُحفظ");
+  });
+  it("shows the denied state on 403 too", async () => {
+    server({ list: 403 });
+    m = await mount(createElement(AdminContent));
+    expect(m.container.textContent).toContain(STATE_TEXT.denied);
+  });
+  it("shows the error state with a retry that asks again", async () => {
+    const calls = server({ list: 500 });
+    m = await mount(createElement(AdminContent));
+    expect(m.container.textContent).toContain(STATE_TEXT.error);
+    const before = lists(calls).length;
+    await click([...m.container.querySelectorAll("button")].find((b) => b.textContent === "إعادة المحاولة")!);
+    expect(lists(calls).length).toBe(before + 1);
   });
   it("restores an old revision as a new one, without sending the AI flag", async () => {
     const calls = server();
