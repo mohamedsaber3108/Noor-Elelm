@@ -57,6 +57,6 @@ describe("background pattern", () => {
     }
     const exp = read("components/experience.tsx");
     const home = exp.slice(exp.indexOf("<main>"), exp.indexOf("<main>") + 80);
-    expect(home).toMatch(/^<main><section className="section intro-section">/);
+    expect(home).toMatch(/^<main><section className="section [a-z-]+">/); // no page-main class; the first section is the reader paths since F05
   });
 });
