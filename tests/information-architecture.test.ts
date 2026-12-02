@@ -18,13 +18,24 @@ describe("information architecture doc (F09)", () => {
     const src = read("components/experience.tsx");
     const nav = [.../const pages=\[(.*?)\];/.exec(src)![1].matchAll(/\['(\/[^']*)','([^']*)'\]/g)].map((m) => [m[1], m[2]]);
     expect(nav.length).toBe(6);
-    const rows = section("Navigation today").split("\n").filter((l) => /^\| `\//.test(l)).map((l) => { const c = l.split("|").map((x) => x.trim()); return [c[1].replace(/`/g, ""), c[2]]; });
+    const rows = section("Navigation").split("\n").filter((l) => /^\| `\//.test(l)).map((l) => { const c = l.split("|").map((x) => x.trim()); return [c[1].replace(/`/g, ""), c[2]]; });
     expect(rows).toEqual(nav);
   });
   it("lists the admin side nav in the same order as lib/admin-shell.ts", () => {
     const shell = [...read("lib/admin-shell.ts").matchAll(/\{ href: "(\/admin[^"]*)"/g)].map((m) => m[1]);
-    const line = section("Navigation today").split("\n").find((l) => l.startsWith("Admin side nav"))!;
+    const line = section("Navigation").split("\n").find((l) => l.startsWith("Admin side nav"))!;
     expect(codes(line)).toEqual(shell);
+  });
+  it("closes the doc-step gaps: /start and /search in the footer, /start in the phone menu, the admin link labelled for the team, /tafsir/[n] an alias", () => {
+    const src = read("components/experience.tsx");
+    const explore = src.slice(src.indexOf("<h4>استكشف</h4>"), src.indexOf("<h4>المشروع</h4>"));
+    expect(explore).toContain('<Link href="/start">');
+    expect(explore).toContain('<Link href="/search">');
+    expect(src).toContain('<Link href="/admin">مساحة التحرير (لفريق التحرير)</Link>');
+    expect(src).toContain("parts[0]==='quran'||parts[0]==='tafsir')page=<SurahDetail");
+    const detail = read("components/scripture.tsx");
+    const body = detail.slice(detail.indexOf("export function SurahDetail"));
+    expect(body.slice(body.indexOf("return <main"))).not.toMatch(/\btafsir\b/); // the flag draws nothing different
   });
   it("every alias draws the same page as its main route in the route switch", () => {
     const sw = read("components/experience.tsx");
@@ -39,15 +50,15 @@ describe("information architecture doc (F09)", () => {
     const src = read("components/experience.tsx");
     const footer = src.slice(src.indexOf("footer-top"), src.indexOf("footer-bottom"));
     const hrefs = [...footer.matchAll(/<Link href="(\/[^"]*)">/g)].map((m) => m[1]);
-    expect(hrefs.length).toBe(16);
-    const line = section("Navigation today").split("\n").find((l) => l.startsWith("Footer columns"))!;
+    expect(hrefs.length).toBe(18);
+    const line = section("Navigation").split("\n").find((l) => l.startsWith("Footer columns"))!;
     expect(codes(line)).toEqual(hrefs);
   });
-  it("the phone menu has the header items plus /dashboard and no link to /start, as the doc says", () => {
+  it("the phone menu has the header items, then /start and /dashboard, as the doc says", () => {
     const src = read("components/experience.tsx");
     const panel = src.slice(src.indexOf("mobile-panel"), src.indexOf("</nav>", src.indexOf("mobile-panel")));
     expect(panel).toContain("pages.map(");
-    expect([...panel.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1])).toEqual(["/dashboard"]);
-    expect(section("Navigation today")).toContain("The phone menu shows the six header items plus `/dashboard`");
+    expect([...panel.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1])).toEqual(["/start", "/dashboard"]);
+    expect(section("Navigation")).toContain("The phone menu shows the six header items, then `/start`");
   });
 });
