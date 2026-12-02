@@ -32,6 +32,6 @@ Decisions only the owner can make. Each row names the one thing that unblocks it
 | Q10 landing design | own design, no reference site |
 | Q15 Quran text | numbers only, no Quran text |
 | Q16 digits | Western digits for prices and codes |
-| H1 recite-along engine | load from tilawa.dev behind `RECITE_ALONG_ENABLED`, off in production |
+| H1 recite-along engine | planned (F18 C1): load from tilawa.dev behind `RECITE_ALONG_ENABLED`, off in production; today the Tilawa card is a link only |
 | points per first correct answer | setting `points.first_correct`, one of 0, 1, 2, 3, 5, default 1 |
-| free-tier line | setting `site.free_tier_note_ar`, default "بلا دفع حاليًا", no digits allowed (lands with PR 67) |
+| free-tier line | setting `site.free_tier_note_ar`, default "بلا دفع حاليًا", no digits allowed |

@@ -2,7 +2,7 @@
 
 Source of truth: `db/schema.ts` (Drizzle, SQLite/D1) and the migrations in `drizzle/` (0000 to 0014).
 The schema declares no foreign keys. The "links to" column lists id columns that the code joins on; the code, not the database, keeps them consistent.
-`tests/design-docs.test.ts` fails when a table in `db/schema.ts` or a migration file is missing from this page.
+`tests/design-docs.test.ts` fails when a table in `db/schema.ts` or a migration file is missing from this page, or when this page names a table or migration that does not exist.
 
 ## Content and editorial
 
@@ -39,8 +39,8 @@ The schema declares no foreign keys. The "links to" column lists id columns that
 
 | table | holds | key columns | links to | created in |
 |---|---|---|---|---|
-| `users` | accounts; password stored as a hash | unique `email`, `role`, `suspended_at`, `staff_note` | | 0003 (`suspended_at`, `staff_note` 0011) |
-| `sessions` | sign-in sessions | `expires_at`, `mfa_verified_at`, `last_seen_at` | `users.id` | 0003 (limits 0008) |
+| `users` | accounts; password stored as a hash | unique `email`, `role`, `suspended_at`, `staff_note` | | 0003 (`email_verified_at` 0006, `suspended_at` and `staff_note` 0011) |
+| `sessions` | sign-in sessions | `expires_at`, `mfa_verified_at`, `last_seen_at` | `users.id` | 0003 (`mfa_verified_at` 0005, `last_seen_at` 0008) |
 | `auth_tokens` | single-use reset and verify tokens; only the SHA-256 is stored | `kind`, `token_hash`, `expires_at`, `used_at` | `users.id` | 0006 |
 | `user_mfa` | staff TOTP secret, encrypted | `user_id`, `secret_enc`, `last_step` | `users.id` | 0005 |
 | `mfa_recovery_codes` | hashed recovery codes | `code_hash`, `used_at` | `users.id` | 0005 |
@@ -65,10 +65,10 @@ The schema declares no foreign keys. The "links to" column lists id columns that
 | `0002_redundant_puma.sql` | `quiz_served` |
 | `0003_auth.sql` | `users`, `sessions`, `rate_limits` |
 | `0004_indexes.sql` | indexes only |
-| `0005_staff_mfa.sql` | `user_mfa`, `mfa_recovery_codes` |
-| `0006_email_tokens.sql` | `auth_tokens` |
+| `0005_staff_mfa.sql` | `user_mfa`, `mfa_recovery_codes`, `sessions.mfa_verified_at` |
+| `0006_email_tokens.sql` | `auth_tokens`, `users.email_verified_at` |
 | `0007_audit_chain.sql` | hash-chain columns on `audit_events` |
-| `0008_session_limits.sql` | session limit columns |
+| `0008_session_limits.sql` | `sessions.last_seen_at` |
 | `0009_settings.sql` | `settings` |
 | `0010_admin_requests.sql` | `admin_requests` |
 | `0011_user_suspend.sql` | `users.suspended_at`, `users.staff_note` |

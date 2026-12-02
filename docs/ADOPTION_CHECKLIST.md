@@ -21,7 +21,7 @@ Use this list before adding a dependency, a font, a design kit, a hosted service
 
 ## Runtime dependencies today
 
-Licences read from each package's installed `package.json`. `tests/design-docs.test.ts` fails when a runtime dependency is missing from this table.
+Licences read from each package's installed `package.json`. `tests/design-docs.test.ts` fails when a runtime dependency is missing from this table, or when this table names a package that is not a runtime dependency.
 
 | package | range | licence |
 |---|---|---|

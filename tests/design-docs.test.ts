@@ -12,11 +12,18 @@ describe("design docs", () => {
     for (const t of tables) expect(doc, t).toContain("| `" + t + "` |");
     const migrations = readdirSync(new URL("../drizzle/", import.meta.url)).filter((f) => f.endsWith(".sql"));
     for (const f of migrations) expect(doc, f).toContain("`" + f + "`");
+    // and the other way: no row names a table or a migration that is gone
+    const rowTables = [...doc.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1]);
+    for (const t of rowTables) expect(tables, t).toContain(t);
+    const rowFiles = [...doc.matchAll(/^\| `(\d{4}_[a-z_]+\.sql)` \|/gm)].map((m) => m[1]);
+    expect(rowFiles.sort()).toEqual([...migrations].sort());
   });
   it("ADOPTION_CHECKLIST.md lists every runtime dependency and keeps the 7-day release age", () => {
     const doc = read("docs/ADOPTION_CHECKLIST.md");
     const deps = Object.keys(JSON.parse(read("package.json")).dependencies as Record<string, string>);
     for (const d of deps) expect(doc, d).toContain("| `" + d + "` |");
+    const rows = [...doc.matchAll(/^\| `([^`]+)` \| `/gm)].map((m) => m[1]);
+    expect(rows.sort()).toEqual([...deps].sort());
     expect(read("pnpm-workspace.yaml")).toMatch(/^minimumReleaseAge: 10080$/m);
     expect(doc).toContain("minimumReleaseAge: 10080");
   });
