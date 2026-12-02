@@ -10,6 +10,16 @@ describe("skip link styles", () => {
     expect(block(".skip-link")).toContain("transform: translateY(-200%);");
     expect(css).toMatch(/\.skip-link:focus,\s*\.skip-link:focus-visible \{\s*transform: none;/);
   });
+  it("sits above the sticky header when shown", () => {
+    const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    const header = Number(/\.site-header\{[^}]*z-index:(\d+)/.exec(globals)![1]);
+    const skip = Number(/z-index: (\d+);/.exec(block(".skip-link"))![1]);
+    expect(skip).toBeGreaterThan(header);
+  });
+  it("the home reader paths leave a smaller gap to the next section on desktop (PR 74 judges)", () => {
+    const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    expect(globals).toContain(".pathways{padding-top:55px;padding-bottom:40px}");
+  });
   it("uses theme colours and logical sides only, and no motion", () => {
     const b = block(".skip-link");
     expect(b).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);

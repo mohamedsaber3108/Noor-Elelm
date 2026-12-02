@@ -53,6 +53,22 @@ describe("skip link and phone menu keys (DOM render)", () => {
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(btn);
   });
+  it("listens for keys only while the menu is open, and stops on close and on unmount", async () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const c = await render();
+    const keydowns = (spy: typeof add) => spy.mock.calls.filter(([t]) => t === "keydown").length;
+    const before = keydowns(add);
+    await act(async () => { menuButton(c).click(); });
+    expect(keydowns(add)).toBe(before + 1);
+    await press("Escape");
+    expect(keydowns(remove)).toBeGreaterThanOrEqual(1);
+    await act(async () => { menuButton(c).click(); });
+    const removedBefore = keydowns(remove);
+    m!.unmount(); m = undefined;
+    expect(keydowns(remove)).toBe(removedBefore + 1);
+    add.mockRestore(); remove.mockRestore();
+  });
   it("other keys leave the menu open, and Esc does nothing while it is closed", async () => {
     const c = await render();
     const btn = menuButton(c);
