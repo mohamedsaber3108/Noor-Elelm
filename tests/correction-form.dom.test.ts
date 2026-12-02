@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CorrectionForm } from "@/components/corrections";
 import { CORRECTION_CONSENT_AR } from "@/lib/privacy-text";
@@ -66,6 +66,31 @@ describe("correction form (DOM render)", () => {
     const s = statusTexts(m.container).join(" ");
     expect(s).toContain("متوقف مؤقتًا");
     expect(s).toContain("Correction reports are paused");
+  });
+  it("shows the saving state and blocks a second send while the request is out", async () => {
+    let done!: (r: Response) => void;
+    const fetch = vi.fn(() => new Promise<Response>((r) => { done = r; }));
+    vi.stubGlobal("fetch", fetch);
+    m = await mount(createElement(CorrectionForm, { id: "item-42" }));
+    const p = parts(m.container);
+    await type(p.message, LONG);
+    await submit(p.form);
+    expect(p.button.textContent).toBe("جار الحفظ…");
+    expect(p.button.disabled).toBe(true);
+    await act(async () => { p.button.click(); }); // a person clicking again: the disabled button does nothing
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async () => { done(new Response("{}", { status: 200 })); });
+    expect(p.button.textContent).toBe("إرسال البلاغ");
+  });
+  it("treats a 503 that is not FEATURE_OFF as a failed save, not as paused", async () => {
+    vi.stubGlobal("fetch", reply(503, { error: "BUSY" }));
+    m = await mount(createElement(CorrectionForm, { id: "item-42" }));
+    const p = parts(m.container);
+    await type(p.message, LONG);
+    await submit(p.form);
+    const s = statusTexts(m.container).join(" ");
+    expect(s).toContain("تعذر حفظ البلاغ");
+    expect(s).not.toContain("متوقف مؤقتًا");
   });
   it("says the save failed on a server error and keeps the text", async () => {
     vi.stubGlobal("fetch", reply(500));
