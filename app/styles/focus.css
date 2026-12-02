@@ -17,15 +17,16 @@
 :is(.game-teaser, .footer, .world-hero-detail, .quran-focus, .game-aside, .featured, .chapter-hero, .visual-sample) :focus-visible {
   outline-color: var(--usam-focus-on-dark);
 }
-/* Cards that stay light in both themes (their background is fixed in globals.css): the deep green ring (PR 49 review). */
-:is(.hero-panel, .feature-visual, .path-one, .path-two, .path-three, .info-design, .kids-banner, .review-warning, .info-poster) :focus-visible {
+/* Cards that stay light in both themes (their background is fixed in globals.css): the deep green ring (PR 49 review).
+   The path cards, the kids banner and the review warning follow the theme since F02 rest, so they use the page ring. */
+:is(.hero-panel, .feature-visual, .info-design, .info-poster) :focus-visible {
   outline-color: var(--usam-focus-on-fixed-light);
 }
 
 @media (forced-colors: active) {
   :focus-visible,
   :is(.game-teaser, .footer, .world-hero-detail, .quran-focus, .game-aside, .featured, .chapter-hero, .visual-sample) :focus-visible,
-  :is(.hero-panel, .feature-visual, .path-one, .path-two, .path-three, .info-design, .kids-banner, .review-warning, .info-poster) :focus-visible {
+  :is(.hero-panel, .feature-visual, .info-design, .info-poster) :focus-visible {
     outline-color: Highlight;
   }
   :is(.header-cta, .btn-primary, .btn-outline, .btn-light):hover:not(:focus-visible) {

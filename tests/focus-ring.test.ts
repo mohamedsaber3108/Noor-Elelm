@@ -41,7 +41,8 @@ describe("focus ring", () => {
     const bg = /background:([^;]+)/.exec(block)?.[1] ?? "";
     return [...bg.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0]).concat(/var\(--forest\)/.test(bg) ? [theme.deep] : []);
   };
-  const FIXED_LIGHT = [".hero-panel", ".feature-visual", ".path-one", ".path-two", ".path-three", ".info-design", ".kids-banner", ".review-warning", ".info-poster"];
+  // The path cards, kids banner and review warning follow the theme since F02 rest: tests/page-backgrounds.test.ts checks the page ring on them.
+  const FIXED_LIGHT = [".hero-panel", ".feature-visual", ".info-design", ".info-poster"];
   for (const [name, theme] of [["light", light], ["dark", dark]] as const) {
     it(name + " theme: inside each dark green panel the gold ring is 3:1 or more against every colour of that panel", () => {
       const ring = token(theme, mine["usam-focus-on-dark"]);
