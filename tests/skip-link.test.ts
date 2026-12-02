@@ -20,14 +20,15 @@ describe("skip link styles", () => {
     const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
     expect(globals).toContain(".pathways{padding-top:55px;padding-bottom:40px}");
   });
-  it("keeps the skip target clear of the sticky header on desktop and on phones", () => {
+  it("keeps the skip target clear of the sticky header: measured height plus a gap, with header-only fallbacks", () => {
     const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
     const desk = Number(/\.header-inner\{[^}]*height:(\d+)px/.exec(globals)![1]);
     const phone = Number(/@media\(max-width:600px\)\{[^]*?\.header-inner\{height:(\d+)px/.exec(globals)![1]);
-    const margins = [...css.matchAll(/#main-content \{\s*scroll-margin-block-start: (\d+)px;/g)].map((m) => Number(m[1]));
-    expect(margins).toHaveLength(2);
-    expect(margins[0]).toBeGreaterThan(desk);
-    expect(margins[1]).toBeGreaterThan(phone);
+    const rules = [...css.matchAll(/#main-content \{\s*scroll-margin-block-start: calc\(var\(--noor-header-block, (\d+)px\) \+ (\d+)px\);/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(rules).toHaveLength(2);
+    expect(rules[0][0]).toBeGreaterThan(desk); // the 1 px bottom border is counted
+    expect(rules[1][0]).toBeGreaterThan(phone);
+    for (const [, gap] of rules) expect(gap).toBeGreaterThanOrEqual(8);
   });
   it("uses theme colours and logical sides only, and no motion", () => {
     const b = block(".skip-link");

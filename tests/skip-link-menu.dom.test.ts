@@ -39,6 +39,12 @@ describe("skip link and phone menu keys (DOM render)", () => {
     target.focus();
     expect(document.activeElement).toBe(target);
   });
+  it("writes the real header height (staff notice row included) for the skip target's scroll margin", async () => {
+    const c = await render();
+    const header = c.querySelector("header") as HTMLElement;
+    expect(header.querySelector(".staff-notice-row")).not.toBeNull(); // the notice row is inside the measured header
+    expect(document.documentElement.style.getPropertyValue("--noor-header-block")).toBe(header.offsetHeight + "px");
+  });
   it("Esc closes the open phone menu and gives focus back to the menu button", async () => {
     const c = await render();
     const btn = menuButton(c);
