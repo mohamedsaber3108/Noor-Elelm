@@ -26,7 +26,28 @@ describe("information architecture doc (F09)", () => {
     const line = section("Navigation today").split("\n").find((l) => l.startsWith("Admin side nav"))!;
     expect(codes(line)).toEqual(shell);
   });
-  it("every alias is a page in the inventory", () => {
-    for (const p of codes(section("Aliases"))) expect(pages, p).toContain(p);
+  it("every alias draws the same page as its main route in the route switch", () => {
+    const sw = read("components/experience.tsx");
+    const rows = section("Aliases").split("\n").filter((l) => /^\| `\//.test(l)).map((l) => codes(l));
+    expect(rows.length).toBe(5);
+    for (const [alias, main] of rows) {
+      expect(pages, alias).toContain(alias);
+      expect(sw, alias).toContain("path==='" + main + "'||path==='" + alias + "'");
+    }
+  });
+  it("lists the footer links in the same order as the footer in components/experience.tsx", () => {
+    const src = read("components/experience.tsx");
+    const footer = src.slice(src.indexOf("footer-top"), src.indexOf("footer-bottom"));
+    const hrefs = [...footer.matchAll(/<Link href="(\/[^"]*)">/g)].map((m) => m[1]);
+    expect(hrefs.length).toBe(16);
+    const line = section("Navigation today").split("\n").find((l) => l.startsWith("Footer columns"))!;
+    expect(codes(line)).toEqual(hrefs);
+  });
+  it("the phone menu has the header items plus /dashboard and no link to /start, as the doc says", () => {
+    const src = read("components/experience.tsx");
+    const panel = src.slice(src.indexOf("mobile-panel"), src.indexOf("</nav>", src.indexOf("mobile-panel")));
+    expect(panel).toContain("pages.map(");
+    expect([...panel.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1])).toEqual(["/dashboard"]);
+    expect(section("Navigation today")).toContain("The phone menu shows the six header items plus `/dashboard`");
   });
 });
