@@ -32,6 +32,14 @@ describe("page backgrounds from tokens (F02)", () => {
       expect(r.color, sel).not.toMatch(/#|\brgba?\(|hsla?\(/);
     }
   });
+  it("the kids banner glyph (large text) is 3:1 or more on the banner in both themes", () => {
+    const glyph = rule(".kids-banner>span").color;
+    for (const [name, t] of Object.entries(themes)) expect(ratio(resolve(rule(".kids-banner").background, t), resolve(glyph, t)), name).toBeGreaterThanOrEqual(3);
+  });
+  it("the contrast check fails a bad pair (negative control: gold text on the light surface)", () => {
+    expect(ratio(resolve("var(--gold)", themes.light), resolve("var(--surface)", themes.light))).toBeLessThan(4.5);
+    expect(ratio(resolve("color-mix(in srgb,var(--green) 13%,var(--surface))", themes.dark), resolve("var(--deep)", themes.dark))).toBeLessThan(3);
+  });
   it("the page focus ring (brand green) is 3:1 or more on each of them, and the fixed-light ring rule no longer lists them", () => {
     const focus = readFileSync(new URL("../app/styles/focus.css", import.meta.url), "utf8");
     for (const sel of sections) {
