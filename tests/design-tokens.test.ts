@@ -20,8 +20,8 @@ describe("design tokens", () => {
     for (const [k, v] of roles) {
       const m = /^var\((--[a-z0-9-]+)\)$/.exec(v);
       expect(m, k).not.toBeNull();
-      expect(globals, k + " light").toMatch(new RegExp(":root\\{[^}]*" + m![1] + ":"));
-      expect(globals, k + " dark").toMatch(new RegExp(":root\\[data-theme=dark\\]\\{[^}]*" + m![1] + ":"));
+      expect(globals, k + " light").toMatch(new RegExp(":root\\{(?:[^}]*;)?\\s*" + m![1] + ":"));
+      expect(globals, k + " dark").toMatch(new RegExp(":root\\[data-theme=dark\\]\\{(?:[^}]*;)?\\s*" + m![1] + ":"));
     }
   });
   it("spacing follows the 4 px scale and radii are whole pixels", () => {
