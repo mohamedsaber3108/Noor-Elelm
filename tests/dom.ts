@@ -25,6 +25,20 @@ export async function type(field: HTMLInputElement | HTMLTextAreaElement, value:
   });
 }
 
+/** Pick an option in a select the way a person does: React sees a change event. */
+export async function choose(select: HTMLSelectElement, value: string): Promise<void> {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+/** Click and let the async handler and its state updates finish. */
+export async function click(el: HTMLElement): Promise<void> {
+  await act(async () => { el.click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+}
+
 /** Submit a form and let the async handler and its state updates finish. */
 export async function submit(form: HTMLFormElement): Promise<void> {
   await act(async () => {
