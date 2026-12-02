@@ -15,6 +15,7 @@ const L: Record<string, string> = {
   'points.first_correct': 'نقاط أول إجابة صحيحة عن كل سؤال (النقاط ليست مالًا؛ ٠ يوقف منح نقاط جديدة)',
   'site.pricing_note_ar': 'نص صفحة الأسعار (عربي)',
   'site.pricing_note_en': 'نص صفحة الأسعار (إنجليزي)',
+  'site.free_tier_note_ar': 'سطر الخطة المجانية في صفحة الأسعار (كلمات فقط، بلا أرقام أو أسعار)',
   'site.registration_note_ar': 'إشعار إغلاق التسجيل (عربي)',
   'site.registration_note_en': 'إشعار إغلاق التسجيل (إنجليزي)',
 };
@@ -23,7 +24,7 @@ const POINTS_UI = ['0', '1', '2', '3', '5'];
 const STATE: Record<string, string> = { on: 'يعمل', off: 'متوقف', preview: 'تجريبي' };
 const ROLE: Record<string, string> = { reviewer: 'مراجع', admin: 'مدير' };
 const ERR: Record<string, string> = {
-  INVALID_VALUE: 'القيمة غير صالحة. النص العادي فقط، حتى ٥٠٠ حرف، بلا وسوم.',
+  INVALID_VALUE: 'القيمة غير صالحة. النص العادي فقط، حتى ٥٠٠ حرف، بلا وسوم. وسطر الخطة المجانية بلا أرقام.',
   INVALID_INPUT: 'اكتب سببًا من ١٠ إلى ٣٠٠ حرف.',
   AUDIT_UNAVAILABLE: 'تعذر كتابة سجل التدقيق. لم يتغير شيء.',
   BAD_ORIGIN: 'تعذر التحقق من مصدر الطلب. أعد تحميل الصفحة.',
