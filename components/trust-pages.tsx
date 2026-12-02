@@ -2,9 +2,10 @@
 import Link from '@/components/full-page-link';
 import type {ReactNode} from 'react';
 import {ArrowLeft,BookOpenCheck,HeartHandshake,LockKeyhole,Scale,ShieldCheck,Accessibility} from 'lucide-react';
+import {PRIVACY_NOTICE_AR,PRIVACY_SECTIONS_AR,PRIVACY_UPDATED_AR} from '@/lib/privacy-text';
 
 const updated='٢٧ أكتوبر ٢٠٢٦';
-function TrustHero({kicker,title,copy,icon}:{kicker:string;title:string;copy:string;icon:ReactNode}){return <div className="page-hero trust-hero"><span className="eyebrow">{kicker}</span><div className="trust-icon">{icon}</div><h1>{title}</h1><p>{copy}</p><small>آخر تحديث: {updated}</small></div>}
+function TrustHero({kicker,title,copy,icon,updatedAt=updated}:{kicker:string;title:string;copy:string;icon:ReactNode;updatedAt?:string}){return <div className="page-hero trust-hero"><span className="eyebrow">{kicker}</span><div className="trust-icon">{icon}</div><h1>{title}</h1><p>{copy}</p><small>آخر تحديث: {updatedAt}</small></div>}
 function Notice({children}:{children:ReactNode}){return <div className="trust-notice"><ShieldCheck size={20}/><p>{children}</p></div>}
 
 export function SupportPage(){return <main className="page-main prose-page trust-page"><TrustHero kicker="المساعدة والدعم" title="خلّينا نبدأ من المشكلة." copy="مسارات واضحة للمشكلة التقنية، التصحيح العلمي، وإدارة الحساب. لا نستخدم المحادثة العامة للأطفال." icon={<HeartHandshake size={31}/>}/><div className="support-grid">
@@ -13,11 +14,8 @@ export function SupportPage(){return <main className="page-main prose-page trust
  <section><ShieldCheck size={23}/><h2>محتوى أو سلوك غير مناسب</h2><p>لا تعتمد على بطاقة أو سؤال قيد التحقق بوصفه إرشادًا دينيًا. استخدم صفحة التصحيح مع المرجع المتاح لتسجيل ملاحظتك.</p><Link href="/methodology">اقرأ المنهجية <ArrowLeft size={16}/></Link></section>
  </div><Notice>لا توجد قناة دعم تجارية أو خدمة مدفوعة مفعّلة في هذه النسخة. قبل الإطلاق العام يلزم تحديد مسؤول دعم، وساعات استجابة، وقناة اتصال موثقة.</Notice></main>}
 
-export function PrivacyPage(){return <main className="page-main prose-page trust-page"><TrustHero kicker="الثقة والبيانات" title="خصوصيتك جزء من المنصة." copy="ملخص واضح لما تسجله النسخة التجريبية، ولماذا، وما الذي لا تزال سياساته بحاجة اعتماد قانوني قبل الإطلاق العام." icon={<LockKeyhole size={31}/>}/><Notice>هذه سياسة تشغيلية للنسخة التجريبية، وليست إقرارًا بالامتثال القانوني الشامل. يلزم مراجعة قانونية مصرية ودولية قبل فتح الموقع للعامة أو للأطفال.</Notice><article className="method-article">
- <h2>ما الذي قد يُحفظ؟</h2><p>عند تسجيل الدخول، تستخدم المنصة معرّف المستخدم والاسم أو البريد الذي يتيحه نظام الهوية لتوفير التقدم، المفضلة، الإجابات، النقاط، وبلاغات التصحيح. تحفظ قرارات التحرير وسجل التدقيق للمراجعين المصرح لهم.</p>
- <h2>لماذا نستخدمه؟</h2><p>لمنع تكرار مكافأة السؤال نفسه، حفظ تقدم المتعلم، حماية أدوات المراجعة، وتتبع البلاغات. لا تُفعل الإعلانات الموجهة أو قسائم الشركاء أو البيع الخارجي للبيانات في النسخة الحالية.</p>
- <h2>المحتوى والصغار</h2><p>لا توجد حسابات أطفال أو دردشة عامة أو قياس لدرجة التدين. يجب ألا تُفعّل حسابات الأسرة أو جمع بيانات القُصّر قبل موافقة ولي الأمر، تصميم حماية مناسب للعمر، وسياسة احتفاظ وحذف معتمدة.</p>
- <h2>التحكم والاحتفاظ</h2><p>طلب الوصول أو التصحيح أو الحذف يحتاج قناة دعم مفعّلة وإجراء تحقق من صاحب الحساب. لا يوجد حاليًا زر حذف ذاتي أو تصدير بيانات؛ لذلك لا يُعرض هذا بوصفه حقًا مُنفذًا داخل المنتج حتى يُبنى ويُختبر.</p>
+export function PrivacyPage(){return <main className="page-main prose-page trust-page"><TrustHero kicker="الثقة والبيانات" title="خصوصيتك جزء من المنصة." copy="ملخص واضح لما تسجله النسخة التجريبية، ولماذا، وما الذي لا تزال سياساته بحاجة اعتماد قانوني قبل الإطلاق العام." icon={<LockKeyhole size={31}/>} updatedAt={PRIVACY_UPDATED_AR}/><Notice>{PRIVACY_NOTICE_AR}</Notice><article className="method-article">
+ {PRIVACY_SECTIONS_AR.map(s=><section key={s.title}><h2>{s.title}</h2><p>{s.body}</p></section>)}
  </article></main>}
 
 export function TermsPage(){return <main className="page-main prose-page trust-page"><TrustHero kicker="استخدام المنصة" title="تعلم باحترام وتحقق." copy="قواعد استخدام أولية تحافظ على أمان التجربة ووضوح حال المحتوى، قبل اعتماد الشروط القانونية النهائية." icon={<Scale size={31}/>}/><Notice>هذه مسودة تشغيلية وليست شروطًا قانونية نهائية أو اتفاقًا تجاريًا. لا توجد مدفوعات أو اشتراكات أو مكافآت شريكة مفعلة في النسخة الحالية.</Notice><article className="method-article">
