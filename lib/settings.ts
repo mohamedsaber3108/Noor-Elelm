@@ -37,7 +37,7 @@ export const SETTINGS = {
   "site.pricing_note_ar": { schema: plain, default: PRICING_NOTE_AR as boolean | string },
   "site.pricing_note_en": { schema: plain, default: PRICING_NOTE_EN as boolean | string },
   // No digits: a price must never be typed in here (O19-10d); prices come only from the shared packages service.
-  "site.free_tier_note_ar": { schema: plain.refine((s) => !/[0-9\u0660-\u0669\u06F0-\u06F9]/.test(s), "NO_PRICE"), default: FREE_TIER_NOTE_AR as boolean | string },
+  "site.free_tier_note_ar": { schema: plain.refine((s) => !/[0-9\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]/.test(s), "NO_PRICE"), default: FREE_TIER_NOTE_AR as boolean | string },
   "site.registration_note_ar": { schema: plain, default: REGISTRATION_NOTE_AR as boolean | string },
   "site.registration_note_en": { schema: plain, default: REGISTRATION_NOTE_EN as boolean | string },
 } as const;

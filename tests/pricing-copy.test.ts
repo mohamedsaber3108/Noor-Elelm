@@ -20,14 +20,15 @@ describe("pricing copy (O19-10d)", () => {
     expect((await (await publicGet()).json()).settings["site.free_tier_note_ar"]).toBe(FREE_TIER_NOTE_AR);
     await signIn("admin");
     expect((await set("مجاني للمتعلمين حاليًا")).status).toBe(200);
-    for (const v of ["0 جنيه", "٥٠ جنيه", "۵ ريال", "free for 30 days"]) expect((await set(v)).status, v).toBe(400);
+    for (const v of ["0 جنيه", "٥٠ جنيه", "۵ ريال", "５ جنيه", "free for 30 days"]) expect((await set(v)).status, v).toBe(400);
     expect((await (await publicGet()).json()).settings["site.free_tier_note_ar"]).toBe("مجاني للمتعلمين حاليًا");
   });
   it("the Rewards page no longer states a fixed number of points (the amount is the admin setting from #65)", () => {
     const e = read("components/experience.tsx");
     const r = e.slice(e.indexOf("function Rewards("), e.indexOf("\nfunction ", e.indexOf("function Rewards(") + 1));
     expect(r).not.toContain("نقطة واحدة فقط");
-    expect(r).toContain("ويحدد فريق المنصة عددها");
+    expect(r).toContain("قد تحصل على نقاط"); // true even when an admin sets points to 0
+    expect(r).toContain("وقد يوقفها");
     expect(r).toContain("النقاط ليست مالًا");
   });
 });

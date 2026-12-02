@@ -24,7 +24,7 @@ const POINTS_UI = ['0', '1', '2', '3', '5'];
 const STATE: Record<string, string> = { on: 'يعمل', off: 'متوقف', preview: 'تجريبي' };
 const ROLE: Record<string, string> = { reviewer: 'مراجع', admin: 'مدير' };
 const ERR: Record<string, string> = {
-  INVALID_VALUE: 'القيمة غير صالحة. النص العادي فقط، حتى ٥٠٠ حرف، بلا وسوم.',
+  INVALID_VALUE: 'القيمة غير صالحة. النص العادي فقط، حتى ٥٠٠ حرف، بلا وسوم. وسطر الخطة المجانية بلا أرقام.',
   INVALID_INPUT: 'اكتب سببًا من ١٠ إلى ٣٠٠ حرف.',
   AUDIT_UNAVAILABLE: 'تعذر كتابة سجل التدقيق. لم يتغير شيء.',
   BAD_ORIGIN: 'تعذر التحقق من مصدر الطلب. أعد تحميل الصفحة.',
