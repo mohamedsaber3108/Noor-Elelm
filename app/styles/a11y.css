@@ -24,3 +24,27 @@ select,
 input:not([type=checkbox]):not([type=radio]):not([type=hidden]) {
   min-block-size: 24px;
 }
+
+/* Skip link (F10 follow-up, PR 73 judges, WCAG 2.4.1): the first thing Tab reaches on every page.
+   Hidden off screen until it has focus, then shown at the inline start of the page above the header. */
+.skip-link {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--green);
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+}
+/* The skip target is not a control; it takes focus only so the next Tab starts inside the page. */
+#main-content:focus {
+  outline: none;
+}
