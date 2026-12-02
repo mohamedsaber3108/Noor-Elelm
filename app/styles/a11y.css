@@ -48,3 +48,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=hidden]) {
 #main-content:focus {
   outline: none;
 }
+/* The sticky header is 82 px tall (68 px on phones): keep the skip target clear of it (PR 75 judges). */
+#main-content {
+  scroll-margin-block-start: 96px;
+}
+@media (max-width: 600px) {
+  #main-content {
+    scroll-margin-block-start: 80px;
+  }
+}

@@ -20,6 +20,15 @@ describe("skip link styles", () => {
     const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
     expect(globals).toContain(".pathways{padding-top:55px;padding-bottom:40px}");
   });
+  it("keeps the skip target clear of the sticky header on desktop and on phones", () => {
+    const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    const desk = Number(/\.header-inner\{[^}]*height:(\d+)px/.exec(globals)![1]);
+    const phone = Number(/@media\(max-width:600px\)\{[^]*?\.header-inner\{height:(\d+)px/.exec(globals)![1]);
+    const margins = [...css.matchAll(/#main-content \{\s*scroll-margin-block-start: (\d+)px;/g)].map((m) => Number(m[1]));
+    expect(margins).toHaveLength(2);
+    expect(margins[0]).toBeGreaterThan(desk);
+    expect(margins[1]).toBeGreaterThan(phone);
+  });
   it("uses theme colours and logical sides only, and no motion", () => {
     const b = block(".skip-link");
     expect(b).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);

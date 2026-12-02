@@ -69,6 +69,18 @@ describe("skip link and phone menu keys (DOM render)", () => {
     expect(keydowns(remove)).toBe(removedBefore + 1);
     add.mockRestore(); remove.mockRestore();
   });
+  it("Esc on the language select inside the menu is left to the select, and the menu stays open", async () => {
+    const c = await render();
+    await act(async () => { menuButton(c).click(); });
+    const select = c.querySelector("#mobile-panel select") as unknown as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    select.focus();
+    await act(async () => { select.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(c.querySelector("#mobile-panel")).not.toBeNull();
+    expect(document.activeElement).toBe(select);
+    await press("Escape"); // Esc anywhere else still closes it
+    expect(c.querySelector("#mobile-panel")).toBeNull();
+  });
   it("other keys leave the menu open, and Esc does nothing while it is closed", async () => {
     const c = await render();
     const btn = menuButton(c);
