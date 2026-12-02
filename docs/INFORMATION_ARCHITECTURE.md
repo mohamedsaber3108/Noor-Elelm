@@ -3,7 +3,7 @@
 Source of truth: `docs/routes-inventory.csv` (52 pages, 39 API routes; the matrix's "110 routes" counted older plan rows). Pages are drawn by `components/experience.tsx`.
 `tests/information-architecture.test.ts` fails when a page in the inventory is missing here, when a group row names a page that is not in the inventory, or when the aliases, header, phone menu, footer or admin nav below drift from the code.
 
-This is the doc step. The build step (nav entry points) is a separate PR, after this doc is judged.
+The doc step was PR 71. The nav build (PR after it) closed gaps 2 to 4 below; gap 1 turned out to be an alias.
 
 ## Groups
 
@@ -30,7 +30,7 @@ Every page sits in exactly one group. An alias draws the same page as its main r
 | `/sources` | `/methodology` |
 | `/family` | `/kids` |
 
-## Navigation today
+## Navigation
 
 Header (`pages` in `components/experience.tsx`), in order:
 
@@ -43,9 +43,9 @@ Header (`pages` in `components/experience.tsx`), in order:
 | `/mosques` | المساجد |
 | `/search` | البحث |
 
-The header button "ابدأ رحلتك" goes to `/start`. The account link goes to `/login` or `/account`. The phone menu shows the six header items plus `/dashboard` (لوحتي) and the account link.
+The header button "ابدأ رحلتك" goes to `/start`. The account link goes to `/login` or `/account`. The phone menu shows the six header items, then `/start` (المسارات) and `/dashboard` (لوحتي), then the account link.
 
-Footer columns: Explore (`/explore`, `/quran`, `/library`, `/game`), Project (`/methodology`, `/institutions`, `/pricing`, `/admin`), Trust and help (`/support`, `/privacy`, `/terms`, `/accessibility`), Experiences (`/kids`, `/mosques`, `/dashboard`, `/rewards`).
+Footer columns: Explore (`/explore`, `/quran`, `/library`, `/game`, `/start`, `/search`), Project (`/methodology`, `/institutions`, `/pricing`, `/admin`), Trust and help (`/support`, `/privacy`, `/terms`, `/accessibility`), Experiences (`/kids`, `/mosques`, `/dashboard`, `/rewards`).
 
 Admin side nav (`lib/admin-shell.ts`, each item shown only with its permission): `/admin`, `/admin/editorial`, `/admin/content`, `/admin/questions`, `/admin/corrections`, `/admin/infographics`, `/admin/users`, `/admin/kpis`, `/admin/audit`, `/admin/ai`, `/admin/system`, `/admin/settings`.
 
@@ -59,11 +59,11 @@ Each track page (`components/places-tracks.tsx`) links three worlds.
 | family | home path card to `/tracks/family`; or footer `/kids` | `/worlds/children`, `/worlds/prophet-day`, `/worlds/women` |
 | researcher | home path card to `/tracks/researcher` | `/worlds/nawawi`, `/worlds/ghazawat`, `/worlds/scholars`; also header `/library` and `/search`, footer `/methodology` |
 
-## Gaps found (for the build step)
+## Gaps found by the doc step, and what the build did
 
-1. `/tafsir/[n]` has no link from any page. Proposal: a link from each surah page (`/quran/[n]`) to its tafsir page.
-2. `/search` is in the header and the phone menu, not the footer. Proposal: add it to the footer Explore column.
-3. `/start` (the tracks list) is reached by the header button, which is hidden under 1150 px, and by the home hero button. Other pages and the phone menu have no link to it. Proposal: add it to the phone menu and the footer Explore column.
-4. The footer links `/admin` (مساحة التحرير) for everyone, but only staff can use it. Proposal: keep it, and say it is for the editorial team.
+1. `/tafsir/[n]` has no link from any page. Build finding: it draws the same page as `/quran/[n]` (the `tafsir` flag in `SurahDetail` changes nothing on screen), and that page already links the tafsirs at the source. So it is an alias, like `/tafsir`; no link was added.
+2. `/search` was in the header and the phone menu, not the footer. Done: added to the footer Explore column.
+3. `/start` (the tracks list) was reached only by the header button, hidden under 1150 px, and the home hero button. Done: added to the phone menu and the footer Explore column.
+4. The footer linked `/admin` (مساحة التحرير) for everyone, but only staff can use it. Done: the label now says it is for the editorial team (لفريق التحرير).
 
 Defaults taken (owner may change): the header keeps its six items; nothing is removed; aliases stay and are not linked.
