@@ -1,5 +1,5 @@
 import { act, createElement, useEffect, useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIRM_TEXT, useConfirm } from "@/components/confirm-dialog";
 import { click, mount, type Mounted } from "./dom";
 
@@ -68,9 +68,14 @@ describe("confirm dialog (DOM render)", () => {
     m = await mount(createElement(Page));
     q("#ask")!.focus();
     await click(q("#ask")!);
-    q("#ask")!.remove();
+    const asker = q("#ask")!;
+    const spy = vi.spyOn(HTMLElement.prototype, "focus");
+    asker.remove();
     await click([...q("dialog")!.querySelectorAll("button")][0] as HTMLElement);
-    expect(document.activeElement).toBe(document.body);
+    const targets = spy.mock.contexts as unknown[];
+    expect(targets).toContain(document.body); // the fallback asked the body, not the removed button
+    expect(targets).not.toContain(asker);
+    spy.mockRestore();
   });
   it("answers no on cancel", async () => {
     m = await mount(createElement(Page));
