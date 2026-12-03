@@ -50,6 +50,8 @@ describe("page backgrounds from tokens (F02)", () => {
   });
   it("night theme: the review warning sits on the plain surface, not a gold-on-green tint that reads olive (PR 70 judges)", () => {
     expect(css).toContain(":root[data-theme=dark] .review-warning{background:var(--surface)}");
+    const r = rule(".review-warning");
+    expect(ratio(resolve("var(--surface)", themes.dark), resolve(r.color, themes.dark)), "night text on the plain fill").toBeGreaterThanOrEqual(4.5);
   });
   it("borders: every one of these sections with a border keeps it 3:1 or more against its fill and the page, both themes (PR 70 judges)", () => {
     const fills: Record<string, Record<string, string>> = { dark: { ".review-warning": "var(--surface)" } };
