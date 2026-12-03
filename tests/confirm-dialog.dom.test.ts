@@ -52,6 +52,26 @@ describe("confirm dialog (DOM render)", () => {
     expect(q("dialog")).toBeNull();
     expect(document.activeElement).toBe(q("#ask"));
   });
+  it("when the asking button is gone, focus falls back to the page start, then the body (never lost)", async () => {
+    m = await mount(createElement(Page));
+    const main = document.createElement("div");
+    main.id = "main-content"; main.tabIndex = -1;
+    document.body.appendChild(main);
+    q("#ask")!.focus();
+    await click(q("#ask")!);
+    q("#ask")!.remove(); // the row went away while the dialog was open
+    await click([...q("dialog")!.querySelectorAll("button")][1] as HTMLElement);
+    expect(document.activeElement).toBe(main);
+    main.remove();
+  });
+  it("with no page start either, focus falls back to the body", async () => {
+    m = await mount(createElement(Page));
+    q("#ask")!.focus();
+    await click(q("#ask")!);
+    q("#ask")!.remove();
+    await click([...q("dialog")!.querySelectorAll("button")][0] as HTMLElement);
+    expect(document.activeElement).toBe(document.body);
+  });
   it("answers no on cancel", async () => {
     m = await mount(createElement(Page));
     await click(q("#ask")!);

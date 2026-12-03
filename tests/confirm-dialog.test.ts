@@ -15,6 +15,10 @@ describe("confirm dialog wiring", () => {
     expect(read("components/admin-users.tsx").match(/await askConfirm\(/g)).toHaveLength(2);
     expect(read("components/admin-questions.tsx").match(/await askConfirm\(/g)).toHaveLength(1);
   });
+  it("the retire and reset-MFA prompts name the question and the person", () => {
+    expect(read("components/admin-questions.tsx")).toContain("'إيقاف السؤال «' + (q.question.length > 80 ? q.question.slice(0, 80) + '…' : q.question) + '»؟");
+    expect(read("components/admin-users.tsx")).toContain("message: 'إعادة ضبط التحقق بخطوتين لـ ' + u.name + '؟");
+  });
   it("loads dialog.css, which uses theme colours and logical sides only, and no motion", () => {
     expect(read("app/layout.tsx")).toContain('import "./styles/dialog.css";');
     const css = read("app/styles/dialog.css").replace(/\/\*[\s\S]*?\*\//g, "");
