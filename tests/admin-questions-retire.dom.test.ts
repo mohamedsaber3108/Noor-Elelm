@@ -40,6 +40,15 @@ describe("retire a question (DOM behaviour)", () => {
     expect(dialog()).toBeNull();
     expect(puts(calls)).toHaveLength(0);
   });
+  it("after cancel, focus is back on the retire button that asked", async () => {
+    server([q("q1", "ما عدد أركان الإسلام؟")]);
+    m = await mount(createElement(AdminQuestions));
+    const btn = retireButton(m.container);
+    btn.focus();
+    await click(btn);
+    await click(dialogButtons().find((b) => b.textContent === CONFIRM_TEXT.cancel)!);
+    expect(document.activeElement).toBe(btn);
+  });
   it("retires only after the confirm button, sending the id and the retire action", async () => {
     const calls = server([q("q1", "ما عدد أركان الإسلام؟")]);
     m = await mount(createElement(AdminQuestions));
