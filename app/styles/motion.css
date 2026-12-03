@@ -13,6 +13,10 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes usam-drop {
+  from { opacity: 0; transform: translateY(calc(var(--usam-motion-distance-slide) * -1)); }
+  to { opacity: 1; transform: none; }
+}
 
 /* Page entry. Each route mounts a new main, so the entry plays on every page change. */
 main {
@@ -50,6 +54,16 @@ main:has(.admin-nav) {
   animation: usam-fade var(--usam-motion-duration-dialog) var(--usam-motion-easing-standard) backwards;
 }
 
+/* Drawer (F03 rest): the phone menu drops in from under the header over the sidebar token with the drawer curve. Vertical only, so RTL reads the same. */
+.mobile-panel {
+  animation: usam-drop var(--usam-motion-duration-sidebar) var(--usam-motion-easing-drawer) backwards;
+}
+
+/* Coin earned (F03 rest): when an answer raises the balance, the new number rises in once. Only on an increase: the game page sets the class. */
+.coin-earned {
+  animation: usam-rise var(--usam-motion-duration-page-fade) var(--usam-motion-easing-standard) backwards;
+}
+
 /* Hover and press: the 160ms timing and the standard curve on the parts that already move. */
 :is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .btn-outline, .btn-light, .primary-nav a) {
   transition-duration: var(--usam-motion-duration-hover);
@@ -81,7 +95,9 @@ main:has(.admin-nav) {
   .page-hero > p,
   :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile),
   .noor-dialog[open],
-  .noor-dialog[open]::backdrop {
+  .noor-dialog[open]::backdrop,
+  .mobile-panel,
+  .coin-earned {
     animation: none;
   }
   :is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .btn-outline, .btn-light, .primary-nav a) {

@@ -32,7 +32,7 @@ describe("motion pack values", () => {
   });
   it("only fades and rises (vertical), so RTL and LTR look the same, and nothing loops", () => {
     const frames = [...noComments.matchAll(/@keyframes\s+[\w-]+\s*\{([\s\S]*?\})\s*\}/g)].map((m) => m[1]);
-    expect(frames.length).toBe(2);
+    expect(frames.length).toBe(3); // fade, rise, and the vertical drop of the drawer
     for (const f of frames) {
       expect(f).not.toMatch(/translateX|translate\(|rotate|scale|skew/);
       for (const prop of f.match(/[a-z-]+(?=\s*:)/g) ?? []) expect(["opacity", "transform"]).toContain(prop);
@@ -49,7 +49,30 @@ describe("confirm dialog entry (S02, F03 rest)", () => {
     expect(tokens).toMatch(/--usam-motion-duration-dialog:\s*200ms/);
   });
   it("reduced motion switches the dialog fade off", () => {
-    expect(reduce).toMatch(/\.noor-dialog\[open\],\s*\.noor-dialog\[open\]::backdrop\s*\{\s*animation: none;/);
+    expect(reduce).toMatch(/\.noor-dialog\[open\],\s*\.noor-dialog\[open\]::backdrop,[^{]*\{\s*animation: none;/);
+  });
+});
+
+describe("drawer and coin cue (F03 rest)", () => {
+  it("the phone menu drops in over the sidebar token with the drawer curve, vertical only", () => {
+    const rule = /\.mobile-panel\s*\{([^}]*)\}/.exec(main);
+    expect(rule![1]).toMatch(/animation:\s*usam-drop var\(--usam-motion-duration-sidebar\) var\(--usam-motion-easing-drawer\) backwards;/);
+    const drop = /@keyframes usam-drop\s*\{([\s\S]*?\})\s*\}/.exec(noComments)![1];
+    expect(drop).toMatch(/translateY\(calc\(var\(--usam-motion-distance-slide\) \* -1\)\)/);
+    expect(drop).not.toMatch(/translateX|translate\(|rotate|scale|skew/);
+  });
+  it("the coin-earned number rises in once, over the page-fade token", () => {
+    const rule = /\.coin-earned\s*\{([^}]*)\}/.exec(main);
+    expect(rule![1]).toMatch(/animation:\s*usam-rise var\(--usam-motion-duration-page-fade\) var\(--usam-motion-easing-standard\) backwards;/);
+  });
+  it("reduced motion switches both off", () => {
+    expect(reduce).toMatch(/\.mobile-panel,\s*\.coin-earned\s*\{\s*animation: none;/); // the same block that switches off the dialog fade
+  });
+  it("the game page sets coin-earned only when the balance went up, and clears it for the next question", () => {
+    const game = read("components/game-page.tsx");
+    expect(game).toContain("setEarned(j.balance>balance)");
+    expect(game).toContain("setEarned(false)");
+    expect(game).toContain("<strong key={balance} className={earned?'coin-earned':undefined}>{balance}</strong>");
   });
 });
 
