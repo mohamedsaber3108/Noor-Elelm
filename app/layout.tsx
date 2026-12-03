@@ -11,6 +11,7 @@ import "./styles/admin-palette.css";
 import "./styles/actions.css";
 import "./styles/focus.css";
 import "./styles/tilawa.css";
+import "./styles/dialog.css";
 export const metadata: Metadata = {
   title: {default:"نور العلم | تعلّم الإسلام بثقة",template:"%s | نور العلم"},
   description:"مسارات تعليمية بصرية لفهم الإسلام، مع مصادر واضحة ومراجعة علمية للمحتوى قبل نشره.",

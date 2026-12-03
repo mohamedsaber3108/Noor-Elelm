@@ -1,0 +1,27 @@
+/* NOOR-SHR-02 confirm dialog (components/confirm-dialog.tsx). Theme variables only, logical sides, no motion. */
+.noor-dialog {
+  max-inline-size: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.noor-dialog::backdrop {
+  background: color-mix(in srgb, var(--deep) 55%, transparent);
+}
+.noor-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.noor-dialog p {
+  margin: 0 0 20px;
+  line-height: 1.8;
+}
+.noor-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-start;
+}
