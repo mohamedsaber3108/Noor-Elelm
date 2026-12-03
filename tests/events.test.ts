@@ -123,6 +123,14 @@ describe("events: retention and failure", () => {
     expect(await count("SELECT COUNT(*) AS n FROM events WHERE id='a40'")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM events WHERE id='a20'")).toBe(1);
   });
+  it("a purge deletes in batches: 1200 old rows go in one run (3 rounds of 500)", async () => {
+    await on();
+    const old = Date.now() - 100 * 86400000;
+    await Promise.all(Array.from({ length: 1200 }, (_, i) => db().prepare("INSERT INTO events(id,name,at,version,user_id,consent) VALUES(?,'QUIZ_ANSWERED',?,'v','u1','c')").bind("b" + i, old).run()));
+    await recordEvent(D(), "QUIZ_ANSWERED", "u1", "t01");
+    expect(await total()).toBe(1);
+    expect(read("lib/events.ts")).toContain("LIMIT ?");
+  });
   it("retention 90 keeps a 80 day old row", async () => {
     await on();
     await age("a80", 80);
@@ -164,7 +172,7 @@ describe("events: reading", () => {
 describe("events: the privacy text matches the code", () => {
   it("names each stored thing and the 90 day cap, and says visitors are not recorded", () => {
     const t = PRIVACY_SECTIONS_AR.find((s) => s.title === "أحداث الاستخدام")!.body;
-    for (const w of ["اسم الحدث", "ووقته", "رقم نسخة الموقع", "معرّف حسابك", "عنوان IP", "لم يسجل الدخول", "٩٠ يومًا", "مع حسابك", "أُوقف التسجيل"]) expect(t, w).toContain(w);
+    for (const w of ["اسم الحدث", "ووقته", "رقم نسخة الموقع", "معرّف حسابك", "عنوان IP", "لم يسجل الدخول", "٣٠ أو ٦٠ أو ٩٠ يومًا", "مع حسابك", "أُوقف التسجيل"]) expect(t, w).toContain(w);
     expect(EVENT_NAMES).toHaveLength(4);
   });
   it("the write path stores no request, IP or agent at all", () => {
