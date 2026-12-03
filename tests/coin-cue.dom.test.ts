@@ -38,6 +38,14 @@ describe("coin earned cue (DOM render)", () => {
     expect(balance(m.container).textContent).toBe("4");
     expect(balance(m.container).classList.contains("coin-earned")).toBe(true);
   });
+  it("clears the cue when the reader picks another level", async () => {
+    server(4);
+    m = await mount(createElement(KnowledgeGame));
+    await play(m.container);
+    expect(balance(m.container).classList.contains("coin-earned")).toBe(true);
+    await click([...m.container.querySelectorAll(".level-tabs button")][1] as HTMLElement);
+    expect(balance(m.container).classList.contains("coin-earned")).toBe(false);
+  });
   it("adds no cue when the balance did not change (a point is not given twice)", async () => {
     server(3);
     m = await mount(createElement(KnowledgeGame));
