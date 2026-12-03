@@ -15,10 +15,7 @@ describe("confirm dialog wiring", () => {
     expect(read("components/admin-users.tsx").match(/await askConfirm\(/g)).toHaveLength(2);
     expect(read("components/admin-questions.tsx").match(/await askConfirm\(/g)).toHaveLength(1);
   });
-  it("the retire and reset-MFA prompts name the question and the person", () => {
-    const qs = read("components/admin-questions.tsx");
-    expect(qs).toContain("'إيقاف السؤال «' + (Array.from(q.question).length > 80 ? Array.from(q.question).slice(0, 80).join('') + '…' : q.question) + '»؟'");
-    expect(qs).toContain(": 'إيقاف هذا السؤال؟')"); // an empty question keeps the plain wording
+  it("the reset-MFA prompt names the person (the retire prompt is covered by behaviour in tests/admin-questions-retire.dom.test.ts)", () => {
     expect(read("components/admin-users.tsx")).toContain("message: 'إعادة ضبط التحقق بخطوتين لـ ' + u.name + '؟");
   });
   it("loads dialog.css, which uses theme colours and logical sides only, and no motion", () => {
