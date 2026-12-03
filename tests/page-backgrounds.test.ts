@@ -48,6 +48,26 @@ describe("page backgrounds from tokens (F02)", () => {
       for (const [name, t] of Object.entries(themes)) expect(ratio(resolve(rule(sel).background, t), rgb(t["--green"])), sel + " " + name).toBeGreaterThanOrEqual(3);
     }
   });
+  it("night theme: the review warning sits on the plain surface, not a gold-on-green tint that reads olive (PR 70 judges)", () => {
+    expect(css).toContain(":root[data-theme=dark] .review-warning{background:var(--surface)}");
+  });
+  it("borders: every one of these sections with a border keeps it 3:1 or more against its fill and the page, both themes (PR 70 judges)", () => {
+    const fills: Record<string, Record<string, string>> = { dark: { ".review-warning": "var(--surface)" } };
+    let checked = 0;
+    for (const sel of sections) {
+      const border = /^\d+px solid (.+)$/.exec(rule(sel).border ?? "");
+      if (!border) continue;
+      checked++;
+      expect(border[1], sel).not.toMatch(/#|\brgba?\(|hsla?\(/);
+      for (const [name, t] of Object.entries(themes)) {
+        const fill = resolve(fills[name]?.[sel] ?? rule(sel).background, t);
+        const edge = resolve(border[1], t);
+        expect(ratio(edge, fill), sel + " " + name + " vs fill").toBeGreaterThanOrEqual(3);
+        expect(ratio(edge, rgb(t["--bg"])), sel + " " + name + " vs page").toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(1);
+  });
   it("keeps text at 4.5:1 or more in the light and the night theme", () => {
     for (const sel of sections) {
       const r = rule(sel);
