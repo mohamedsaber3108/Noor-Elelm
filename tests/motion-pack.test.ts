@@ -41,6 +41,18 @@ describe("motion pack values", () => {
   });
 });
 
+describe("confirm dialog entry (S02, F03 rest)", () => {
+  it("the dialog and its backdrop fade in over the dialog token, with the standard curve", () => {
+    const rule = /\.noor-dialog\[open\],\s*\.noor-dialog\[open\]::backdrop\s*\{([^}]*)\}/.exec(main);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/animation:\s*usam-fade var\(--usam-motion-duration-dialog\) var\(--usam-motion-easing-standard\) backwards;/);
+    expect(tokens).toMatch(/--usam-motion-duration-dialog:\s*200ms/);
+  });
+  it("reduced motion switches the dialog fade off", () => {
+    expect(reduce).toMatch(/\.noor-dialog\[open\],\s*\.noor-dialog\[open\]::backdrop\s*\{\s*animation: none;/);
+  });
+});
+
 describe("hover still works after the entry", () => {
   it("uses fill mode backwards only, so the entry never holds a transform over the hover lift", () => {
     const fills = [...main.matchAll(/animation:[^;]*;/g)].map((m) => m[0]);
