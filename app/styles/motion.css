@@ -44,6 +44,12 @@ main:has(.admin-nav) {
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile):nth-child(6) { animation-delay: calc(var(--usam-motion-duration-stagger) * 5); }
 :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile):nth-child(7) { animation-delay: calc(var(--usam-motion-duration-stagger) * 6); }
 
+/* Confirm dialog (S02): it fades in over the 200ms dialog token, and so does the dimmed page behind it. Fade only, so it reads the same in RTL. */
+.noor-dialog[open],
+.noor-dialog[open]::backdrop {
+  animation: usam-fade var(--usam-motion-duration-dialog) var(--usam-motion-easing-standard) backwards;
+}
+
 /* Hover and press: the 160ms timing and the standard curve on the parts that already move. */
 :is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .btn-outline, .btn-light, .primary-nav a) {
   transition-duration: var(--usam-motion-duration-hover);
@@ -73,7 +79,9 @@ main:has(.admin-nav) {
   main:has(.admin-nav),
   .page-hero > h1,
   .page-hero > p,
-  :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile) {
+  :is(.world-card, .path-card, .topic-card, .mosque-card, .start-card, .chapter-card, .visual-tile, .surah-tile),
+  .noor-dialog[open],
+  .noor-dialog[open]::backdrop {
     animation: none;
   }
   :is(.world-card, .path-card, .chapter-card, .visual-tile, .surah-tile, .surah-grid a, .research-row, .header-cta, .btn-primary, .btn-outline, .btn-light, .primary-nav a) {
