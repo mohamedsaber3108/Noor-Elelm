@@ -29,7 +29,9 @@ Names (fixed list, default taken, owner may change): `QUIZ_ANSWERED`, `LESSON_CO
 
 ## What is stored, and what is not
 
-Stored: the five fields above plus the id.
+Stored: the columns above and nothing else.
+
+Limits: old rows are purged only when a new event is written, so turning `events.enabled` off keeps old rows until they are erased with the user or the setting is turned on again. Counts for groups under 5 are not shown. Backups are not part of erase and expire on their own cycle.
 
 Not stored, ever: IP address, user agent, email, display name, any text a person typed, question or answer content, URL or referrer, device, location, cookies, anything about a visitor who is not signed in. A visitor who is not signed in writes no event at all. No child accounts exist, so none are covered.
 
