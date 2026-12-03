@@ -58,3 +58,24 @@ input:not([type=checkbox]):not([type=radio]):not([type=hidden]) {
     scroll-margin-block-start: calc(var(--noor-header-block, 69px) + 11px);
   }
 }
+
+/* F10 slice 2 (matrix F10, O19-13c): the rest of the text under 12px. WCAG has no hard floor, but 10 and 11 px Arabic is
+   unreadable at 100% on a phone; the plan sets 12px. The brand wordmark captions (.brand-sub, .info-brand small) are part of
+   a logo mark and stay as drawn. tests/a11y-floor.test.ts fails if a new size under 12px appears anywhere else. */
+.strip-note,
+.world-eyebrow,
+.info-label,
+.info-footer,
+.footer-bottom,
+.status-small,
+.pending-pill,
+.candidate-list details p,
+.poster-top small,
+.poster-bottom small {
+  font-size: 12px;
+}
+
+/* Footer links are their own targets in a column: 24px high at least (WCAG 2.5.8). */
+.footer-top a:not(.brand) {
+  min-block-size: 24px;
+}

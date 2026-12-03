@@ -19,6 +19,31 @@ describe("accessibility floor", () => {
     expect(css).toMatch(/input\[type=checkbox\],\s*input\[type=radio\] \{[^}]*inline-size: 24px;[^}]*block-size: 24px;/);
     expect(css).toMatch(/button,\s*select,[^{]*\{\s*min-block-size: 24px;/);
   });
+  it("slice 2: no text under 12px is left in the site styles, except the logo wordmark captions", () => {
+    const sheets = ["app/globals.css", ...["a11y", "actions", "admin-palette", "dialog", "focus", "home-intro", "motion", "pattern", "tilawa", "tokens", "fonts"].map((n) => "app/styles/" + n + ".css")];
+    const LOGO = [".brand-sub", ".info-brand small"]; // part of a logo mark, drawn as designed
+    const raised = css.slice(css.indexOf(".strip-note,"), css.indexOf("{", css.indexOf(".strip-note,")));
+    const small: string[] = [];
+    for (const f of sheets) {
+      const text = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const sel = m[1].trim();
+        for (const d of m[2].split(";")) {
+          const fs = /^\s*font-size\s*:\s*(\d+(?:\.\d+)?)px/.exec(d) ?? /^\s*font\s*:\s*[\w.]+\s+(\d+(?:\.\d+)?)px/.exec(d);
+          if (fs && Number(fs[1]) < 12 && f !== "app/styles/a11y.css") small.push(sel);
+        }
+      }
+    }
+    expect(small.length).toBeGreaterThan(0); // the scan really finds the old sizes
+    for (const sel of small) {
+      const covered = LOGO.some((l) => sel.endsWith(l)) || sel.split(",").every((one) => raised.includes(one.trim()) || css.includes(one.trim() + " {") || css.includes(one.trim() + ","));
+      expect(covered, sel + " is under 12px and not raised").toBe(true);
+    }
+    expect(css).toMatch(/\.poster-bottom small \{\s*font-size: 12px;/);
+  });
+  it("footer links keep a 24px target", () => {
+    expect(css).toMatch(/\.footer-top a:not\(\.brand\) \{\s*min-block-size: 24px;/);
+  });
   it("changes sizes only: no new colour value, no motion, logical sides", () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
     expect(css).not.toMatch(/animation|transition/);
