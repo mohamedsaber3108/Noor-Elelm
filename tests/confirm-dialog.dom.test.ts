@@ -1,5 +1,5 @@
 import { act, createElement, useEffect, useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIRM_TEXT, useConfirm } from "@/components/confirm-dialog";
 import { click, mount, type Mounted } from "./dom";
 
@@ -51,6 +51,31 @@ describe("confirm dialog (DOM render)", () => {
     expect(answer()).toBe("true");
     expect(q("dialog")).toBeNull();
     expect(document.activeElement).toBe(q("#ask"));
+  });
+  it("when the asking button is gone, focus falls back to the page start, then the body (never lost)", async () => {
+    m = await mount(createElement(Page));
+    const main = document.createElement("div");
+    main.id = "main-content"; main.tabIndex = -1;
+    document.body.appendChild(main);
+    q("#ask")!.focus();
+    await click(q("#ask")!);
+    q("#ask")!.remove(); // the row went away while the dialog was open
+    await click([...q("dialog")!.querySelectorAll("button")][1] as HTMLElement);
+    expect(document.activeElement).toBe(main);
+    main.remove();
+  });
+  it("with no page start either, focus falls back to the body", async () => {
+    m = await mount(createElement(Page));
+    q("#ask")!.focus();
+    await click(q("#ask")!);
+    const asker = q("#ask")!;
+    const spy = vi.spyOn(HTMLElement.prototype, "focus");
+    asker.remove();
+    await click([...q("dialog")!.querySelectorAll("button")][0] as HTMLElement);
+    const targets = spy.mock.contexts as unknown[];
+    expect(targets).toContain(document.body); // the fallback asked the body, not the removed button
+    expect(targets).not.toContain(asker);
+    spy.mockRestore();
   });
   it("answers no on cancel", async () => {
     m = await mount(createElement(Page));

@@ -137,7 +137,7 @@ export function AdminUsers() {
           }}>إنهاء الجلسات</button>
           <button ref={el => { suspendButtons.current[u.id] = el; }} className="btn-outline" aria-label={(u.suspendedAt ? 'إعادة تفعيل حساب ' : 'إيقاف حساب ') + u.name} onClick={() => open({ kind: u.suspendedAt ? 'reactivate' : 'suspend', id: u.id, name: u.name })}>{u.suspendedAt ? 'إعادة التفعيل' : 'إيقاف'}</button>
           {u.role !== 'admin' && <button ref={el => { eraseButtons.current[u.id] = el; }} className="btn-outline" aria-label={'حذف حساب ' + u.name} onClick={() => open({ kind: 'erase', id: u.id, name: u.name, email: u.email })}>حذف الحساب</button>}
-          {u.role !== 'learner' && <button className="btn-outline" aria-label={'إعادة ضبط التحقق بخطوتين لـ ' + u.name} onClick={async () => { if (await askConfirm({ message: 'إعادة ضبط التحقق بخطوتين لهذا المستخدم؟ سيُنهى دخوله ويُسجَّل الإجراء.', confirmLabel: 'إعادة الضبط' })) act('PUT', { id: u.id, resetMfa: true }, 'تمت إعادة ضبط التحقق بخطوتين.'); }}>إعادة ضبط التحقق</button>}
+          {u.role !== 'learner' && <button className="btn-outline" aria-label={'إعادة ضبط التحقق بخطوتين لـ ' + u.name} onClick={async () => { if (await askConfirm({ message: 'إعادة ضبط التحقق بخطوتين لـ ' + u.name + '؟ سيُنهى دخوله ويُسجَّل الإجراء.', confirmLabel: 'إعادة الضبط' })) act('PUT', { id: u.id, resetMfa: true }, 'تمت إعادة ضبط التحقق بخطوتين.'); }}>إعادة ضبط التحقق</button>}
           <details><summary>{u.staffNote ? 'ملاحظة الفريق' : 'إضافة ملاحظة'}</summary>
             <form onSubmit={e => saveNote(e, u.id)}>
               <label>ملاحظة للفريق فقط (لا يراها المستخدم)<textarea name="note" rows={3} maxLength={1000} defaultValue={u.staffNote ?? ''} /></label>

@@ -32,7 +32,12 @@ function ConfirmDialog({ message, confirmLabel, onDone }: Ask & { onDone: (ok: b
     const back = document.activeElement as HTMLElement | null, d = ref.current;
     if (d && !d.open && typeof d.showModal === 'function') d.showModal();
     cancel.current?.focus();
-    return () => { if (d?.open) d.close(); back?.focus?.(); };
+    return () => {
+      if (d?.open) d.close();
+      // The asking button may be gone (its row was removed or the list reloaded): fall back to the page start, then the body, so focus never falls to nowhere.
+      const target = back?.isConnected ? back : (document.getElementById('main-content') ?? document.body);
+      target.focus?.();
+    };
   }, []);
   return <dialog ref={ref} className="noor-dialog" role="alertdialog" dir="rtl" lang="ar" aria-labelledby={id + "-title"} aria-describedby={id + "-message"}
     onCancel={(e) => { e.preventDefault(); onDone(false); }}
