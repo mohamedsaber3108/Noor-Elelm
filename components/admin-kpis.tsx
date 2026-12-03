@@ -53,7 +53,7 @@ function EventsBlock() {
   return <section className="admin-card" aria-labelledby="events-h" style={{ marginBlock: 16 }}>
     <h2 id="events-h">أحداث الاستخدام (آخر ٣٠ يومًا)</h2>
     <p>أعداد فقط، بلا أسماء أو بيانات شخصية. المجموعات الأقل من {fmt(d.minGroup)} لا تظهر{d.hiddenGroups > 0 ? ' (' + fmt(d.hiddenGroups) + ' مجموعة مخفية)' : ''}.</p>
-    {d.counts.length === 0 ? <p role="note">لا أعداد لعرضها. التسجيل متوقف حتى يفعّله المدير من الإعدادات.</p>
+    {d.counts.length === 0 ? <p role="note">{d.hiddenGroups > 0 ? 'كل المجموعات أقل من الحد الأدنى فلا تُعرض.' : 'لا أعداد لعرضها. التسجيل متوقف حتى يفعّله المدير من الإعدادات.'}</p>
       : <AdminStatsTable caption="أحداث الاستخدام" rows={d.counts.map((c): [string, number | string | null] => [(EVENT_LABEL[c.name] ?? c.name) + ' - ' + c.day + ' - ' + c.version, fmt(c.count)])} />}
   </section>;
 }

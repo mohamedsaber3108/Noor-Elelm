@@ -112,6 +112,31 @@ describe("events: writing", () => {
   });
 });
 
+describe("events: retention and failure", () => {
+  const on = () => db().prepare("INSERT INTO settings(key,value) VALUES('events.enabled','true')").run();
+  const age = (id: string, days: number) => db().prepare("INSERT INTO events(id,name,at,version,user_id,consent) VALUES(?,'QUIZ_ANSWERED',?,'v','u1','c')").bind(id, Date.now() - days * 86400000).run();
+  it("retention 30 deletes a 40 day old row and keeps a 20 day old one", async () => {
+    await on();
+    await db().prepare("INSERT INTO settings(key,value) VALUES('events.retention_days','\"30\"')").run();
+    await age("a40", 40); await age("a20", 20);
+    await recordEvent(D(), "QUIZ_ANSWERED", "u1", "t01");
+    expect(await count("SELECT COUNT(*) AS n FROM events WHERE id='a40'")).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM events WHERE id='a20'")).toBe(1);
+  });
+  it("retention 90 keeps a 80 day old row", async () => {
+    await on();
+    await age("a80", 80);
+    await recordEvent(D(), "QUIZ_ANSWERED", "u1", "t01");
+    expect(await count("SELECT COUNT(*) AS n FROM events WHERE id='a80'")).toBe(1);
+  });
+  it("when the settings table cannot be read, nothing is written (fail closed)", async () => {
+    await on();
+    await db().prepare("ALTER TABLE settings RENAME COLUMN value TO value_x").run();
+    await recordEvent(D(), "QUIZ_ANSWERED", "u1", "t01");
+    expect(await total()).toBe(0);
+  });
+});
+
 describe("events: reading", () => {
   const insert = (n: number, name = "QUIZ_ANSWERED") => Promise.all(Array.from({ length: n }, (_, i) =>
     db().prepare("INSERT INTO events(id,name,at,version,user_id,consent) VALUES(?,?,?,'abc','u'||?,'c')").bind(crypto.randomUUID(), name, Date.now() - 1000, i).run()));
@@ -139,7 +164,7 @@ describe("events: reading", () => {
 describe("events: the privacy text matches the code", () => {
   it("names each stored thing and the 90 day cap, and says visitors are not recorded", () => {
     const t = PRIVACY_SECTIONS_AR.find((s) => s.title === "أحداث الاستخدام")!.body;
-    for (const w of ["اسم الحدث", "ووقته", "رقم نسخة الموقع", "معرّف حسابك", "عنوان IP", "لم يسجل الدخول", "٩٠ يومًا", "مع حسابك"]) expect(t, w).toContain(w);
+    for (const w of ["اسم الحدث", "ووقته", "رقم نسخة الموقع", "معرّف حسابك", "عنوان IP", "لم يسجل الدخول", "٩٠ يومًا", "مع حسابك", "أُوقف التسجيل"]) expect(t, w).toContain(w);
     expect(EVENT_NAMES).toHaveLength(4);
   });
   it("the write path stores no request, IP or agent at all", () => {
