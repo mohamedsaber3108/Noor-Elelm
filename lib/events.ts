@@ -14,6 +14,8 @@ export type EventName = (typeof EVENT_NAMES)[number];
 /** A group with fewer rows than this is not shown in the counts. */
 export const MIN_GROUP = 5;
 const PURGE_KEY = "events:purge";
+const PURGE_BATCH = 500;
+const PURGE_ROUNDS = 10;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -41,7 +43,11 @@ async function purgeOld(db: D1Database, now: number): Promise<void> {
   if (claim.meta.changes !== 1) return;
   const days = Number(await getSetting(db, "events.retention_days"));
   const keep = [30, 60, 90].includes(days) ? days : 90;
-  await db.prepare("DELETE FROM events WHERE at < ?").bind(now - keep * DAY).run();
+  // In batches, so one purge never holds the database for long: up to PURGE_ROUNDS rounds of PURGE_BATCH rows; a backlog goes on at the next hour.
+  for (let i = 0; i < PURGE_ROUNDS; i++) {
+    const r = await db.prepare("DELETE FROM events WHERE id IN (SELECT id FROM events WHERE at < ? LIMIT ?)").bind(now - keep * DAY, PURGE_BATCH).run();
+    if ((r.meta.changes ?? 0) < PURGE_BATCH) break;
+  }
 }
 
 export type EventCount = { name: string; day: string; version: string; count: number };
