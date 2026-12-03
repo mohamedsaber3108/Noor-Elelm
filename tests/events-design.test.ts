@@ -1,16 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// S03 step 1: the events design note stays true to the code it refers to, until the migration PR replaces it with tests of the real table.
+// S03: the events design note stays true to the code it refers to, the real table is tested in tests/events.test.ts.
 const read = (f: string) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 const doc = read("docs/EVENTS_DESIGN.md");
 
 describe("events design note (S03, step 1)", () => {
-  it("names the next migration, and that migration does not exist yet", () => {
-    const next = "0015_events.sql";
-    expect(doc).toContain("drizzle/" + next);
-    const files = read("db/schema.ts"); // the table is not in the schema yet
-    expect(files).not.toContain('sqliteTable("events"');
+  it("names the migration, and the migration and schema now exist", () => {
+    expect(doc).toContain("drizzle/0015_events.sql");
+    expect(read("db/schema.ts")).toContain('sqliteTable("events"');
   });
   it("only the admin role holds audit.read today, as the note says", () => {
     const rbac = read("lib/rbac.ts");
@@ -29,7 +27,9 @@ describe("events design note (S03, step 1)", () => {
     for (const w of ["IP address", "user agent", "email", "any text a person typed", "A visitor who is not signed in writes no event at all"]) expect(doc, w).toContain(w);
     for (const col of ["id", "name", "at", "version", "user_id", "ref", "ok", "consent"]) expect(doc, col).toContain("| `" + col + "` |");
   });
-  it("the privacy text today makes no promise about events (the migration PR adds one)", () => {
-    expect(read("lib/privacy-text.ts")).not.toMatch(/events|أحداث/i);
+  it("the privacy text now says what the note says: 90 days, counts only, no IP", () => {
+    const t = read("lib/privacy-text.ts");
+    expect(t).toContain("أحداث الاستخدام");
+    expect(t).toContain("٩٠ يومًا");
   });
 });

@@ -69,7 +69,7 @@ describe("GET /api/admin/system", () => {
       expect(Object.keys(j.database)).toEqual(["ms_approx"]);
       expect(Number.isInteger(j.database.ms_approx)).toBe(true);
       expect(j.security).toEqual({ csp: "report-only" });
-      expect(j.flags.map((f: { key: string }) => f.key).sort()).toEqual(["admin.ai_enabled", "feature.corrections_enabled", "feature.game_enabled"]);
+      expect(j.flags.map((f: { key: string }) => f.key).sort()).toEqual(["admin.ai_enabled", "events.enabled", "feature.corrections_enabled", "feature.game_enabled"]);
       expect(j.flags.find((f: { key: string }) => f.key === "admin.ai_enabled")).toMatchObject({ on: false, is_default: true });
       expect(j.modules.length).toBeGreaterThan(0);
       expect(JSON.stringify(j)).not.toMatch(/password|secret|token|@example/i);
@@ -85,7 +85,7 @@ describe("GET /api/admin/system", () => {
     await signIn("admin");
     await db().prepare("ALTER TABLE settings RENAME COLUMN value TO value_x").run();
     const j = await (await get()).json();
-    expect(j.flags.length).toBe(3);
+    expect(j.flags.length).toBe(4);
     for (const f of j.flags) expect(f).toMatchObject({ on: null, is_default: null });
   });
   it("without a revision it says null, not a made-up value", async () => {

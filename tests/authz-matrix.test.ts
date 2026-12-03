@@ -17,6 +17,7 @@ import * as editorial from "@/app/api/admin/editorial/route";
 import * as engines from "@/app/api/admin/engines/route";
 import * as importRoute from "@/app/api/admin/import/route";
 import * as kpis from "@/app/api/admin/kpis/route";
+import * as events from "@/app/api/admin/events/route";
 import * as editorialExport from "@/app/api/admin/editorial/export/route";
 import * as system from "@/app/api/admin/system/route";
 import * as questions from "@/app/api/admin/questions/route";
@@ -95,7 +96,7 @@ const MODULES: Record<string, Record<string, unknown>> = {
   "app/api/admin/admin-requests/route.ts": adminRequests, "app/api/admin/ai/tools/route.ts": aiTools, "app/api/admin/ai/proposals/route.ts": aiProposals,
   "app/api/admin/ai/proposals/[id]/confirm/route.ts": aiConfirm, "app/api/admin/ai/proposals/[id]/reject/route.ts": aiReject, "app/api/admin/audit/route.ts": audit, "app/api/admin/corrections/route.ts": corrections, "app/api/admin/audit/verify/route.ts": auditVerify, "app/api/admin/content/route.ts": content, "app/api/admin/content/items/route.ts": contentItems,
   "app/api/admin/editorial/route.ts": editorial, "app/api/admin/editorial/export/route.ts": editorialExport, "app/api/admin/engines/route.ts": engines, "app/api/admin/import/route.ts": importRoute,
-  "app/api/admin/kpis/route.ts": kpis, "app/api/admin/questions/route.ts": questions, "app/api/admin/review/route.ts": review, "app/api/admin/settings/route.ts": settings, "app/api/admin/system/route.ts": system,
+  "app/api/admin/kpis/route.ts": kpis, "app/api/admin/events/route.ts": events, "app/api/admin/questions/route.ts": questions, "app/api/admin/review/route.ts": review, "app/api/admin/settings/route.ts": settings, "app/api/admin/system/route.ts": system,
   "app/api/admin/users/route.ts": users, "app/api/admin/users/export/route.ts": usersExport, "app/api/admin/visual-queue/route.ts": visualQueue,
 };
 // A body that would be accepted if the guard let it through. The guard must stop it first.

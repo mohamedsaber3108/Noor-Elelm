@@ -13,6 +13,8 @@ const L: Record<string, string> = {
   'feature.corrections_enabled': 'استقبال بلاغات التصحيح مفعّل',
   'admin.ai_enabled': 'المساعد الذكي للإدارة مفعّل (أدوات القراءة فقط)',
   'points.first_correct': 'نقاط أول إجابة صحيحة عن كل سؤال (النقاط ليست مالًا؛ ٠ يوقف منح نقاط جديدة)',
+  'events.enabled': 'تسجيل أحداث الاستخدام على الخادم (أعداد فقط، بلا بيانات شخصية؛ لا تُفعَّل قبل نشر نص الخصوصية)',
+  'events.retention_days': 'مدة حفظ الأحداث بالأيام',
   'site.pricing_note_ar': 'نص صفحة الأسعار (عربي)',
   'site.pricing_note_en': 'نص صفحة الأسعار (إنجليزي)',
   'site.free_tier_note_ar': 'سطر الخطة المجانية في صفحة الأسعار (كلمات فقط، بلا أرقام أو أسعار)',
@@ -21,6 +23,8 @@ const L: Record<string, string> = {
 };
 /** Same list as POINTS_CHOICES in lib/settings.ts (a test keeps them equal); lib/settings is server code, so not imported here. */
 const POINTS_UI = ['0', '1', '2', '3', '5'];
+/** Same list as EVENT_RETENTION_CHOICES in lib/settings.ts (a test keeps them equal). */
+const RETENTION_UI = ['30', '60', '90'];
 const STATE: Record<string, string> = { on: 'يعمل', off: 'متوقف', preview: 'تجريبي' };
 const ROLE: Record<string, string> = { reviewer: 'مراجع', admin: 'مدير' };
 const ERR: Record<string, string> = {
@@ -88,6 +92,8 @@ export function AdminSettings() {
             const id = 'set-' + s.key.replace(/\./g, '-');
             if (s.key === 'points.first_correct') return <div key={s.key}><label htmlFor={id}><span lang="ar" dir="rtl">{ar}</span></label>
               <select id={id} value={String(draft[s.key] ?? '1')} onChange={e => setDraft(d => ({ ...d, [s.key]: e.target.value }))}>{POINTS_UI.map(p => <option key={p} value={p}>{Number(p).toLocaleString('ar-EG')}</option>)}</select></div>;
+            if (s.key === 'events.retention_days') return <div key={s.key}><label htmlFor={id}><span lang="ar" dir="rtl">{ar}</span></label>
+              <select id={id} value={String(draft[s.key] ?? '90')} onChange={e => setDraft(d => ({ ...d, [s.key]: e.target.value }))}>{RETENTION_UI.map(p => <option key={p} value={p}>{Number(p).toLocaleString('ar-EG')}</option>)}</select></div>;
             return typeof s.default === 'boolean'
               ? <div key={s.key}><label htmlFor={id}><input id={id} type="checkbox" checked={draft[s.key] === true} onChange={e => setDraft(d => ({ ...d, [s.key]: e.target.checked }))} /> <span lang="ar" dir="rtl">{ar}</span></label></div>
               : <div key={s.key}><label htmlFor={id}><span lang="ar" dir="rtl">{ar}</span></label>

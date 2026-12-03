@@ -3,7 +3,7 @@
  * Every claim here is checked against the code by tests/privacy-text.test.ts, so a change to what is stored or
  * deleted must change this file too. Interface Arabic still needs a human proofread before public launch (Q24).
  */
-export const PRIVACY_UPDATED_AR = "٣٠ نوفمبر ٢٠٢٦";
+export const PRIVACY_UPDATED_AR = "٣ ديسمبر ٢٠٢٦";
 
 export const PRIVACY_SECTIONS_AR = [
   {
@@ -17,6 +17,10 @@ export const PRIVACY_SECTIONS_AR = [
   {
     title: "المحتوى والصغار",
     body: "لا توجد حسابات أطفال ولا دردشة عامة ولا قياس لدرجة التدين. لن تُفعّل حسابات الأسرة أو جمع بيانات القُصّر قبل موافقة ولي الأمر وحماية مناسبة للعمر وسياسة احتفاظ معتمدة.",
+  },
+  {
+    title: "أحداث الاستخدام",
+    body: "إذا فعّل المدير تسجيل أحداث الاستخدام، نحفظ على الخادم فقط اسم الحدث (إجابة سؤال، درس مكتمل، إضافة إلى المفضلة، بلاغ تصحيح)، ووقته، ورقم نسخة الموقع، ومعرّف حسابك، ومعرّف المحتوى أو السؤال، ونتيجة صح أو خطأ عند الإجابة. لا نحفظ عنوان IP ولا نص ما كتبته ولا بريدك. لا يُسجَّل شيء لمن لم يسجل الدخول. تُحذف الأحداث التي مضى عليها ٩٠ يومًا عند تسجيل أي حدث جديد، وإذا أُوقف التسجيل بقيت إلى أن يُفعَّل من جديد أو تُحذف مع حسابك. لا يقرأ أحد مسارك الفردي، ويرى المدير أعدادًا مجمّعة فقط.",
   },
   {
     title: "الحذف والتحكم",

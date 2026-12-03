@@ -25,6 +25,8 @@ export const REGISTRATION_NOTE_AR = "التسجيل مغلق مؤقتًا. يم�
 export const REGISTRATION_NOTE_EN = "Registration is temporarily closed. Existing account holders can still sign in.";
 
 export const POINTS_CHOICES = ["0", "1", "2", "3", "5"] as const;
+/** Days a server-side event row is kept (S03, docs/EVENTS_DESIGN.md). */
+export const EVENT_RETENTION_CHOICES = ["30", "60", "90"] as const;
 
 export const SETTINGS = {
   "feature.game_enabled": { schema: z.boolean(), default: true as boolean | string },
@@ -34,6 +36,9 @@ export const SETTINGS = {
   // Points for the first correct answer to a question (order 019 O19-10a). Points are not money. A small fixed set, so a
   // typo cannot hand out 1000 points; "0" stops new points. Not public: points.* never reaches getPublicSettings.
   "points.first_correct": { schema: z.enum(POINTS_CHOICES), default: "1" as boolean | string },
+  // Server-side events (S03). Default OFF: nothing is written until an admin turns it on, after the privacy text says so. Not public.
+  "events.enabled": { schema: z.boolean(), default: false as boolean | string },
+  "events.retention_days": { schema: z.enum(EVENT_RETENTION_CHOICES), default: "90" as boolean | string },
   "site.pricing_note_ar": { schema: plain, default: PRICING_NOTE_AR as boolean | string },
   "site.pricing_note_en": { schema: plain, default: PRICING_NOTE_EN as boolean | string },
   // No digits: a price must never be typed in here (O19-10d); prices come only from the shared packages service.
@@ -81,6 +86,8 @@ function valueOf(key: SettingKey, r: Read): SettingValue {
   if (r.failed && isFeatureKey(key)) return false;
   // Points fail closed too: an unknown state must never pay points an admin may have turned off (PR 65 review).
   if (r.failed && key.startsWith("points.")) return false;
+  // Events fail closed as well: an unknown state must never record events an admin may have turned off.
+  if (r.failed && key === "events.enabled") return false;
   return parse(key, r.rows.find((x) => x.key === key)?.value);
 }
 

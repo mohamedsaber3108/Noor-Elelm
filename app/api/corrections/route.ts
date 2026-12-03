@@ -4,6 +4,7 @@ import {clientIp,getCurrentUser,isReviewer,sameOrigin} from '@/app/auth';
 import {AUDIT_UNAVAILABLE,auditStatement,runAudited} from '@/lib/audit';
 import {featureOn} from '@/lib/settings';
 import records from '@/data/archive-summaries.json';
+import {recordEvent} from '@/lib/events';
 import {triageByReport} from '@/lib/corrections';
 
 const known = new Set((records as {id:string}[]).map(x=>x.id));
@@ -24,6 +25,7 @@ export async function POST(req:NextRequest){if(!sameOrigin(req))return NextRespo
   const db=env.DB;
   const done=await runAudited(db,async()=>[await auditStatement(db,{id,actorId:u.userId,actorRole:u.role,action:'CORRECTION_REPORT',targetId:contentId,detail:{message,sourceUrl,status:'OPEN'},source:clientIp(req)})]);
   if(!done)return NextResponse.json({error:AUDIT_UNAVAILABLE},{status:503});
+  await recordEvent(db,'CORRECTION_SENT',u.userId,contentId); // S03: id only, never the message
   return NextResponse.json({id,status:'RECEIVED'}, {status:201});
 }
 

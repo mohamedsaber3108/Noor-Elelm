@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { trialQuestions } from "@/lib/quiz-bank";
 import { featureOn, firstCorrectPoints } from "@/lib/settings";
 import { approvedQuestions } from "@/lib/question-admin";
+import { recordEvent } from "@/lib/events";
 export async function POST(request:NextRequest){
  if(!sameOrigin(request))return NextResponse.json({error:'BAD_ORIGIN'},{status:403});
  const db=env.DB;if(!db)return NextResponse.json({error:"DATABASE_UNAVAILABLE"},{status:503});
@@ -30,6 +31,7 @@ export async function POST(request:NextRequest){
  let results;
  try{results=await db.batch(statements)}catch(e){console.error('quiz answer failed',e);return NextResponse.json({error:'ANSWER_FAILED'},{status:500})}
  const claimed=results[0].meta.changes===1;
+ if(claimed)await recordEvent(db,"QUIZ_ANSWERED",u.userId,q.id,correct); // S03: off by default, never throws
  let first={correct,coinsAwarded:claimed&&points>0?Number(results[2]?.meta.changes??0)*points:0};
  if(!claimed){
   // Same token again (double submit, parallel submit or a retry after the reply was lost): answer with the FIRST result, no new coin.

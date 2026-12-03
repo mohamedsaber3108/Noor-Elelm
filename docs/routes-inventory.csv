@@ -12,6 +12,7 @@ path,kind,methods,file,auth,permission,mfa_required,same_origin_writes,rate_limi
 /api/admin/editorial,api,GET,app/api/admin/editorial/route.ts,staff,isReviewer,y,-,n,counts only; denied calls audited
 /api/admin/corrections,api,POST,app/api/admin/corrections/route.ts,staff,isReviewer,y,y,n,triage a correction report (OPEN/RESOLVED/DISMISSED with a note); one CORRECTION_TRIAGE audit row per decision
 /api/admin/editorial/export,api,POST,app/api/admin/editorial/export/route.ts,staff,isReviewer,y,y,n,editorial counts as CSV (no personal data so no step-up); the audit row is written before the file
+/api/admin/events,api,GET,app/api/admin/events/route.ts,admin,audit.read,y,-,n,server-side event counts (S03); groups under 5 hidden; never rows or user ids; denied calls audited
 /api/admin/engines,api,GET,app/api/admin/engines/route.ts,admin,audit.read,y,-,n,engine list and health; denied calls audited
 /api/admin/import,api,GET|POST,app/api/admin/import/route.ts,staff,isReviewer,y,y,n,POST imports archive rows in batches of 40 at most; denied calls audited
 /api/admin/kpis,api,GET,app/api/admin/kpis/route.ts,admin,isAdmin,y,-,n,learner KPIs; a failed query is 500 and never zeros; denied calls audited

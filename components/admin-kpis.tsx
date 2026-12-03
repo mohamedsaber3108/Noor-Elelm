@@ -37,6 +37,27 @@ function KpiCard({ k }: { k: Kpi }) {
   </section>;
 }
 
+const EVENT_LABEL: Record<string, string> = { QUIZ_ANSWERED: 'إجابة سؤال', LESSON_COMPLETED: 'درس مكتمل', BOOKMARK_ADDED: 'إضافة إلى المفضلة', CORRECTION_SENT: 'بلاغ تصحيح' };
+type EventsReport = { days: number; minGroup: number; counts: { name: string; day: string; version: string; count: number }[]; hiddenGroups: number };
+
+/** Server-side event counts (S03). Counts only; groups under the minimum are hidden. Empty while events.enabled is off. */
+function EventsBlock() {
+  const [d, setD] = useState<EventsReport | null>(null), [bad, setBad] = useState(false);
+  useEffect(() => {
+    fetch('/api/admin/events?days=30', { cache: 'no-store' })
+      .then(async r => { if (!r.ok) throw Error(); setD(await r.json() as EventsReport); })
+      .catch(() => setBad(true));
+  }, []);
+  if (bad) return <section className="admin-card" aria-labelledby="events-h" style={{ marginBlock: 16 }}><h2 id="events-h">أحداث الاستخدام</h2><p role="note">تعذّر تحميل أعداد الأحداث.</p></section>;
+  if (!d) return null;
+  return <section className="admin-card" aria-labelledby="events-h" style={{ marginBlock: 16 }}>
+    <h2 id="events-h">أحداث الاستخدام (آخر ٣٠ يومًا)</h2>
+    <p>أعداد فقط، بلا أسماء أو بيانات شخصية. المجموعات الأقل من {fmt(d.minGroup)} لا تظهر{d.hiddenGroups > 0 ? ' (' + fmt(d.hiddenGroups) + ' مجموعة مخفية)' : ''}.</p>
+    {d.counts.length === 0 ? <p role="note">{d.hiddenGroups > 0 ? 'كل المجموعات أقل من الحد الأدنى فلا تُعرض.' : 'لا أعداد لعرضها. التسجيل متوقف حتى يفعّله المدير من الإعدادات.'}</p>
+      : <AdminStatsTable caption="أحداث الاستخدام" rows={d.counts.map((c): [string, number | string | null] => [(EVENT_LABEL[c.name] ?? c.name) + ' - ' + c.day + ' - ' + c.version, fmt(c.count)])} />}
+  </section>;
+}
+
 export function AdminKpis() {
   const [data, setData] = useState<KpiReport | null>(null), [state, setState] = useState<'loading' | 'denied' | 'ok' | 'error'>('loading');
   const load = () => {
@@ -63,6 +84,7 @@ export function AdminKpis() {
       <AdminStatsTable caption="مؤشرات المتعلمين" rows={data.kpis.flatMap((k): [string, number | string | null][] =>
         k.available ? k.periods.map((p): [string, string | null] => [k.label + ' - ' + p.label, p.value === null ? (p.note ?? null) : show(k, p.value)]) : [[k.label, 'غير متاح']])} />
       {data.kpis.map(k => <KpiCard key={k.id} k={k} />)}
+      <EventsBlock />
     </>}
   </AdminShell></main>;
 }

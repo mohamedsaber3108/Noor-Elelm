@@ -1,6 +1,6 @@
 # Data model map (S05)
 
-Source of truth: `db/schema.ts` (Drizzle, SQLite/D1) and the migrations in `drizzle/` (0000 to 0014).
+Source of truth: `db/schema.ts` (Drizzle, SQLite/D1) and the migrations in `drizzle/` (0000 to 0015).
 The schema declares no foreign keys. The "links to" column lists id columns that the code joins on; the code, not the database, keeps them consistent.
 `tests/design-docs.test.ts` fails when a table in `db/schema.ts` or a migration file is missing from this page, or when this page names a table or migration that does not exist.
 
@@ -54,6 +54,7 @@ The schema declares no foreign keys. The "links to" column lists id columns that
 | `admin_requests` | admin promotion requests; one PENDING per target | `target_id`, `requested_by`, `decided_by`, `assigned_to` | `users.id` | 0010 |
 | `admin_ai_proposals` | admin AI write proposals waiting for the same admin to confirm | `admin_id`, `tool`, `args_hash`, `status`, `expires_at` | `users.id` | 0014 |
 | `admin_ai_usage` | one row per admin AI run, for the daily and 10-minute caps | `admin_id`, `day`, `tool` | `users.id` | 0014 |
+| `events` | server-side usage events (S03): name, time, release, account id, public content id, yes or no, privacy text date. Off until `events.enabled`; counts only; erased with the account; purged after `events.retention_days` | `name`, `at`, `user_id` | `users.id` | 0015 |
 | `audit_events` | append-only audit log with a hash chain | `action`, `actor_id`, `target_id`, unique `seq`, unique `prev_hash`, `hash` | `users.id` | 0000 (chain 0007) |
 
 ## Migrations
@@ -75,3 +76,4 @@ The schema declares no foreign keys. The "links to" column lists id columns that
 | `0012_quiz_attempt_link.sql` | `quiz_served.attempt_id` |
 | `0013_content_ai_assisted.sql` | `ai_assisted` on content |
 | `0014_admin_ai_proposals.sql` | `admin_ai_proposals`, `admin_ai_usage`, `editorial_notes` |
+| `0015_events.sql` | `events` |
