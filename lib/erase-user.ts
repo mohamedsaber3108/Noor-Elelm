@@ -17,7 +17,7 @@ type Result = { ok: true } | { ok: false; error: string; status: number };
 /** Tables keyed by user_id that are cleared for the user. The users row goes last. Fixed names only. */
 export const ERASE_TABLES = [
   "sessions", "user_mfa", "mfa_recovery_codes", "auth_tokens", "bookmarks", "progress",
-  "quiz_served", "quiz_attempts", "point_ledger", "redemptions",
+  "quiz_served", "quiz_attempts", "point_ledger", "redemptions", "events",
 ] as const;
 
 export async function eraseUser(db: D1Database, id: string, a: Audit): Promise<boolean> {

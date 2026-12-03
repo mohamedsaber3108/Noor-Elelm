@@ -89,3 +89,9 @@ export const adminRequests = sqliteTable("admin_requests", {
   assignedTo: text("assigned_to"),
   createdAt: integer("created_at").notNull(), expiresAt: integer("expires_at").notNull()
 }, t => [index("admin_requests_status_idx").on(t.status, t.expiresAt), uniqueIndex("admin_requests_one_pending").on(t.targetId).where(sql`status = 'PENDING'`)]);
+
+/** Server-side events (S03, docs/EVENTS_DESIGN.md). Counts only, no personal data beyond user_id. Written only while the setting events.enabled is on. */
+export const events = sqliteTable("events", {
+  id: text("id").primaryKey(), name: text("name").notNull(), at: integer("at").notNull(), version: text("version").notNull(),
+  userId: text("user_id").notNull(), ref: text("ref"), ok: integer("ok"), consent: text("consent").notNull(),
+}, t => [index("events_name_at_idx").on(t.name, t.at), index("events_user_idx").on(t.userId)]);
