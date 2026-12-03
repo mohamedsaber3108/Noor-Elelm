@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { AdminState } from '@/components/admin-state';
+import { useConfirm } from '@/components/confirm-dialog';
 
 type Q = { id: string; digest: string; level: string; type: string; question: string; options: { key: string; label: string }[]; correctKey: string; hint: string; explanation: string; sourceUrl: string; status: string; reviewedBy: string | null };
 type Data = { questions: Q[]; total: number; page: number; pageSize: number; counts: Record<string, number>; can: { approve: boolean } };
@@ -62,6 +63,7 @@ export function AdminQuestions() {
   const [data, setData] = useState<Data | null>(null), [state, setState] = useState<'loading' | 'denied' | 'ok' | 'error'>('loading');
   const [status, setStatus] = useState(''), [level, setLevel] = useState(''), [page, setPage] = useState(1);
   const [form, setForm] = useState<Form | null>(null), [msg, setMsg] = useState(''), [msgErr, setMsgErr] = useState(false), [busy, setBusy] = useState(false);
+  const [askConfirm, confirmDialog] = useConfirm();
 
   // The status message region stays mounted (a live region must exist before its text changes). After every action the message
   // gets focus, so a keyboard or screen-reader user lands on the result; opening the form moves focus to its title.
@@ -100,7 +102,7 @@ export function AdminQuestions() {
 
   if (state === 'denied') return <main className="page-main"><AdminShell><div className="page-hero"><h1>بنك الأسئلة</h1></div><AdminState kind="denied" loginHref="/login?return_to=%2Fadmin%2Fquestions" /></AdminShell></main>;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  return <main className="page-main"><AdminShell><div className="page-hero"><span className="eyebrow">الإدارة</span><h1>بنك الأسئلة</h1>
+  return <main className="page-main"><AdminShell>{confirmDialog}<div className="page-hero"><span className="eyebrow">الإدارة</span><h1>بنك الأسئلة</h1>
     <p>لا يصل إلى المتعلمين إلا السؤال المعتمد. كل تغيير يُسجَّل في سجل التدقيق. السؤال المعتمد الذي يُعدَّل يعود إلى مسودة. لا حذف: الإيقاف يُبقي السجل.</p></div>
     {state === 'loading' && !data && <AdminState kind="loading" />}
     {state === 'error' && !data && <AdminState kind="error" onRetry={load} />}
@@ -131,7 +133,7 @@ export function AdminQuestions() {
           <td>
             {q.status !== 'RETIRED' && <button className="btn-outline" aria-label={'تعديل: ' + q.question} onClick={() => { setForm(fromQuestion(q)); setMsg(''); }}>تعديل</button>}
             {q.status === 'DRAFT' && data.can.approve && <button className="btn-outline" disabled={busy} aria-label={'اعتماد: ' + q.question} onClick={() => send('PUT', { id: q.id, action: 'approve', digest: q.digest }, 'تم اعتماد السؤال. سيصل إلى المتعلمين.')}>اعتماد</button>}
-            {q.status !== 'RETIRED' && <button className="btn-outline" disabled={busy} aria-label={'إيقاف: ' + q.question} onClick={() => { if (window.confirm('إيقاف هذا السؤال؟ لن يصل إلى المتعلمين، ويبقى السجل.')) send('PUT', { id: q.id, action: 'retire' }, 'تم إيقاف السؤال.'); }}>إيقاف</button>}
+            {q.status !== 'RETIRED' && <button className="btn-outline" disabled={busy} aria-label={'إيقاف: ' + q.question} onClick={async () => { if (await askConfirm({ message: 'إيقاف هذا السؤال؟ لن يصل إلى المتعلمين، ويبقى السجل.', confirmLabel: 'إيقاف السؤال' })) send('PUT', { id: q.id, action: 'retire' }, 'تم إيقاف السؤال.'); }}>إيقاف</button>}
           </td></tr>)}
       </tbody></table></div>)}
     <div className="admin-pager"><button className="btn-outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>السابق</button><span>{page} / {pages}</span><button className="btn-outline" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>التالي</button></div>
