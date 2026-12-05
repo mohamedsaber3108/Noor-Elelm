@@ -4,7 +4,7 @@
 |---|---|
 | Live sha | `152f55b469859a741f315798743381e9f0599658` |
 | Live evidence | Owner deployed it with `noor-deploy` on 2026-12-04 21:34 UTC. Server output: REVISION `152f55b...`, local `/api/health` RESULT 200, service active, migration `0015_events` applied, `events` table exists. Public checks by chat-3 (2026-12-05 14:06 UTC): `/api/health` gives 200 `{"status":"ok","db":"ok"}`; the privacy page shows the section "أحداث الاستخدام". |
-| origin/main | `152f55b469859a741f315798743381e9f0599658` (`git merge-base --is-ancestor 152f55b origin/main` exit 0). Live equals main, so every merge on main is in the live release. |
+| origin/main | `2b4ec28` (pass 1 docs-only closeout merge, per chat-3) on top of `152f55b469859a741f315798743381e9f0599658`. Code on main equals live `152f55b`; the extra commit only adds `docs/closeout`. Every code merge below is an ancestor of `152f55b` (checked in pass 2 with the first-parent merge list). |
 | Undo sha | `7c10ec7` |
 | Date | 2026-12-05 |
 | Sources | `git log --merges --first-parent origin/main`, `.usam-ops/plan/PRS.md`, `DEPLOY_BATCH.md`, status folder matrix parts 1 to 3, `DEPLOY_AUDIT_2026-12-04.md`, `CHANGELOG_SINCE_START.md`, sheets `DEPLOY_NOW_152f55b_part1-3.md`. |
@@ -30,7 +30,7 @@ Live checks that exist (the only basis for Verified live ✅):
 | Health endpoint with sha and db check (SE10) | ✅ | ✅ | ✅ | ✅ | ✅ | `app/api/health/route.ts` on main; shipped with the status page work (#53 `e8756c5`). Public `/api/health` 200 `{"status":"ok","db":"ok"}`. |
 | Events table, admin event counts, privacy sentence (S03) ★ | ✅ ★ | ✅ | ✅ | ✅ | ✅ | #85 `60ca7ff` (design), #86 `c43eb7a` (migration 0015, admin counts, erase with account), #87 `152f55b` (lows). Table exists on server; privacy section seen. Flag `events.enabled` stays OFF, so recording was not exercised. |
 | Security headers, robots, build exposure check (U3-35) | ✅ | ✅ | ✅ | ✅ | ✅ | #37 `378b25c`. chat-3 saw `microphone=()` and a CSP with no Google fonts. CSP is Report-Only. |
-| Fonts self-hosted, no remote font calls (F07) ★ | ✅ ★ | ✅ | ✅ | ✅ | ✅ | #57 `728812d`, #60 `20f26da`. CSP without Google fonts seen by chat-3. Font look on screen not checked. |
+| Fonts self-hosted, no remote font calls (F07) ★ | ✅ ★ | ✅ | ✅ | ✅ | ❓ | #57 `728812d`, #60 `20f26da`. The CSP is Report-Only, so a CSP without Google fonts does not prove no remote font call. No network check of fonts was run. Font look on screen not checked. |
 | Admin APIs closed when signed out (authz matrix, U3-44) | ✅ | ✅ | ✅ | ✅ | ✅ | #33 `8115578` (routes inventory, authz matrix, route smoke). `/api/admin/kpis` and `/api/admin/events` give 403 signed out. Signed-in roles not checked live. |
 | Public pages answer (home, Quran, pricing, privacy, library) | ✅ | ✅ | ✅ | ✅ | ✅ | All 200 on 2026-12-04 (chat-3). Page content was not read, only the code. |
 | Privacy and consent texts in one catalogue (S04) ★ | ✅ ★ | ✅ | ✅ | ✅ | ✅ | #66 `d19fc7e`; events sentence #86/#87. Privacy page shows the events section (chat-3). |
@@ -93,8 +93,8 @@ Rows in the table: 60. Many rows group several small PRs.
 
 | Mark | Rows |
 |---|---|
-| ✅ built, merged, deployed and verified live | 8 |
-| ✅ built and merged, verified live ❓ (no matching check; includes SE08, a paper task with no deploy) | 36 |
+| ✅ built, merged, deployed and verified live | 7 |
+| ✅ built and merged, verified live ❓ (no matching check; includes SE08, a paper task with no deploy) | 37 |
 | ❌ not built, not merged or not deployed | 14 |
 | ❓ unclear | 2 (production smoke results, ops items SE12 to SE14) |
 
@@ -106,4 +106,17 @@ Remote branches not merged into `origin/main`, from `git branch -r --no-merged o
 |---|---|---|
 | `origin/noor/fe-recite-along-c1` | `173c1dd`, 2026-11-30 22:52 +0000, "test(quran): step A card test allows the flag-gated C1 headers and the exact @tilawa/core pin" | Unfinished. 3 commits ahead of main (`git rev-list --count origin/main..origin/noor/fe-recite-along-c1`). No PR. It was cut before main moved on (the plan note says 8c43caf), so main must be merged in before a PR. Needs `@tilawa/core` 2.0.0 and its exact pin. |
 
+`origin/closeout/2026-12-05` (pass 1, `7df2345`) also shows as unmerged in this clone because it was not fetched after chat-3 merged it as `2b4ec28`. It is docs only and is not work to ship.
+
 Local only, not on the remote and not counted: `local/merge-test-pr24` (a test branch from the audit of 2026-12-04, not work to ship).
+
+## Pass 2 (2026-12-05): 60 rows checked, 3 fixed
+
+Checked: all 87 PR numbers against `git log --merges --first-parent 152f55b` (86 merged, #24 closed and replaced by #41, none missing). Every merge sha cited in the rows exists and is on the first-parent line of `152f55b`, so every Merged and Deployed mark holds. Unmerged branches re-listed: only `noor/fe-recite-along-c1` (`173c1dd`, 3 ahead). Health route file exists. Three commands in VERIFY_COMMANDS match the sheets (`REVISION` read, `migrations list`, `noor-deploy` and rollback). Matrix rows ADM-05 to 08, SHR-01 to 05, FE-07, FE-09 match the marks here.
+
+Fixes:
+1. Fonts row (F07): Verified live changed from ✅ to ❓. The CSP is Report-Only, so it cannot prove no remote font call. Counts are now 7 and 37.
+2. Header and REMAINING: main is `2b4ec28` (docs only) on top of live `152f55b`, not equal to live. VERIFY_COMMANDS steps 1, 2 and 5 reworded to match.
+3. Branches: noted the pass 1 branch `closeout/2026-12-05`, which looks unmerged in a clone that did not fetch. REMAINING got a browser fonts check in the P1 eye-check row.
+
+Not checked: `2b4ec28` itself (not in this clone, no fetch allowed), live site, tests.

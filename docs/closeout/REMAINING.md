@@ -1,10 +1,10 @@
 # Noor remaining work, 2026-12-05
 
-Live `152f55b` = main `152f55b`. Nothing here is built by this closeout. Sizes: S under 1h, M, L.
+Live `152f55b`; main is `2b4ec28` (docs only on top of `152f55b`). Nothing here is built by this closeout. Sizes: S under 1h, M, L.
 
 | Item | Kind | Priority | Size | What it needs |
 |---|---|---|---|---|
-| Owner eye check of the live site (Tilawa card on `/quran`, pricing text, privacy text, page fade, admin corrections status, Arabic font, dialog, phone menu, 12px captions) | not deployed (unverified) | P1 | S | Owner looks and reports. Pending since 2026-12-02 for the first six. |
+| Owner eye check of the live site (Tilawa card on `/quran`, pricing text, privacy text, page fade, admin corrections status, Arabic font, dialog, phone menu, 12px captions) | not deployed (unverified) | P1 | S | Also check in the browser network tab that fonts come from the site, not from Google (no check exists). Owner looks and reports. Pending since 2026-12-02 for the first six. |
 | Admin settings page shows `events.enabled` OFF | not deployed (unverified) | P1 | S | Owner signs in and looks. Do not turn it on. |
 | Signed-in admin check of the new pages (status page, KPIs, events counts, export) | not deployed (unverified) | P2 | S | Owner or a tester with a staff account and MFA. |
 | `noor/fe-recite-along-c1` (Tilawa recite-along panel, flag `RECITE_ALONG_ENABLED` off) | not merged | P2 | M | `@tilawa/core` 2.0.0 passes the 7-day rule on 2026-12-07 18:13 UTC. Then merge main in, add exact pins and the dynamic import, open a PR. |
