@@ -13,11 +13,35 @@ What exists today, counted from the code:
 - A quiz game with coins, bookmarks, reading marks and correction reports.
 - A staff area with 12 admin screens: editorial dashboard, content editor with revisions, question bank, corrections inbox, users, settings, audit log, learner KPIs, system status, an admin assistant and a command palette.
 - Security built in from the start: staff two-step sign-in, role-based permissions (8 roles, 13 permissions), a tamper-evident audit log, step-up password checks for sensitive actions and an automated test suite of about 900 test cases.
-- 88 merged pull requests, 364 commits, 16 database migrations, 40 API route files and 28 database tables.
+- 89 merged pull requests, 366 commits, 16 database migrations, 40 API route files and 28 database tables.
 
 The platform runs in production on a single Linux virtual machine with a reverse proxy, a daily backup and a one-command rollback. The public health check answers "ok" for both the application and the database.
 
 Some features are built but deliberately not switched on: usage events, the admin assistant's model calls, payments and public sign-up. They are described honestly in the sections below. One feature, a recite-along panel, is finished on a branch and waits for a dependency to pass the project's package-age safety rule. It is listed in the Roadmap.
+
+## System Inventory
+
+Every number below was counted from the code on the main branch. The "How counted" column says where.
+
+| Item | Count | How counted |
+|---|---|---|
+| Apps | 1 (one web app: public site, learner area and staff area, plus one worker entry point) | One package, one worker entry file |
+| Screens and pages | 42 fixed pages + 10 dynamic page patterns (114 surah pages, 114 tafsir pages, 16 world pages with chapter pages, 6 mosque pages, 3 track pages, and for each of the 3,337 archive records an archive, a corrections, an infographic and a verify page) | The known-route table in the routing library. The 12 admin screens are inside the 42 |
+| API endpoints | 40 route files, 56 method handlers (GET, POST, PUT, PATCH, DELETE) | Route files under the API folder; handler exports counted per file. One file (auth) serves several named actions |
+| Backend modules | 51 library files in 1 folder, including 6 engine files and 3 admin-assistant files | Files under the library folder |
+| Data entities | 28 tables, defined in 1 schema file | Table definitions in the schema file |
+| Migrations | 16 (numbered 0000 to 0015) | Files in the migrations folder |
+| Integrations | 1 live (a link to an outside recitation tool). 2 built, not switched on (mail layer, admin-assistant model calls) | Code review of the mail and assistant modules and the pricing and card components |
+| Background jobs | 1 (hourly batch purge of old usage events, run inside requests when events are on) | Search for jobs and purge code |
+| Scheduled tasks | 1 (daily backup, set up by the server setup script) | Server setup script |
+| Automated CI checks | 1 workflow, 1 job, 4 checks (lint, type check, tests, production build) plus a locked install | The workflow file |
+| Test files | 78 (75 unit and API, 3 browser) | Files under the tests and browser-test folders |
+| Test cases | 900 (894 unit and API, 6 browser), counted as declared test blocks | Count of test declarations. Table-driven tests may run more |
+| UI components | 37 application components + 61 UI primitives | Files under the components folder |
+| User roles | 8 roles, 13 permissions | Role and permission catalogue |
+| Settings | 11 fixed keys | Settings registry |
+| Content | 16 knowledge worlds, 3,337 archive records, 114 surahs | Data files and worlds list |
+| Merged pull requests / commits | 89 / 366 | Merge commits on main; commit count of main |
 
 ## Product Overview
 
@@ -98,6 +122,65 @@ Some features are built but deliberately not switched on: usage events, the admi
 | Usage event counts | Counts of four event types; groups under 5 are hidden | Privacy-preserving analytics. Recording is off |
 | Admin assistant | 3 read tools and 2 write tools. Write tools only store a proposal that the same admin must confirm | Assistance with human control. Off by default; no model is called |
 | Engines panel | Lists the two built-in engines (content, permissions) and their health | A base for modular back-end features |
+
+### Frontend inventory
+
+**Screens by area (42 fixed pages).**
+
+| Area | Pages | Count |
+|---|---|---|
+| Discover and read | home, explore, search, quran, tafsir, library, mosques, start, tracks | 9 |
+| Learn and play | game, challenges, dashboard, kids, family | 5 |
+| Trust and business | methodology, sources, pricing, rewards, support, privacy, terms, accessibility, institutions | 9 |
+| Account and sign-in | login, register, mfa, forgot, reset, verify-email, account | 7 |
+| Staff area | admin home (editorial dashboard), infographics (visual queue), corrections, users, settings, audit, editorial, KPIs, system status, assistant, questions, content | 12 |
+
+**Dynamic page patterns (10).** World page, world chapter, surah (Quran), surah (tafsir), mosque, track, archive record, correction form for a record, infographic for a record, verify page for a record. Any other path returns a real 404 page.
+
+**Roles and what each can do.**
+
+| Role | Can do |
+|---|---|
+| Visitor (no account) | Read public pages, search, see the safe archive rows and public settings |
+| Learner | Quiz game and coins, bookmarks, read marks, correction reports, own account page, delete own account |
+| Researcher, fact checker, language editor, scholar, publisher, reviewer (6 editorial roles) | Same bundle of 9 permissions today: full archive text, import, edit content, read and record reviews, manage corrections, read the visual queue and the editorial dashboard, manage quiz questions |
+| Admin | All 13 permissions: also manage users, manage settings, read the audit log, and approve quiz questions |
+
+The six editorial roles hold the same permissions today. Finer separation waits for the editorial release workflow in the Roadmap.
+
+**Main UI components.** 37 application components. They cover the page shell and navigation, the Quran and tafsir reader, the knowledge-world pages, the game, the dashboard, the account and sign-in pages, the two-step sign-in page, the trust pages, a correction form, the recitation card, and 15 admin components (shell with grouped navigation, command palette, shared loading, empty and error states, plus one component per admin screen). A shared confirmation dialog and a staff session notice are used by several screens. 61 UI primitives (dialogs, drawers, tables, tabs, forms, menus, toasts, charts and others) are present in the repository; the application components use a subset of them.
+
+**Design system.** A set of style files (tokens, action colours, focus ring, motion tokens and motion pack, page patterns and backgrounds, home intro, dialog, accessibility floors, admin palette, recitation card) and written design documents. Tests check the tokens, focus ring, action colours, motion pack and backgrounds. Colours and spacing come from tokens, not from one-off values.
+
+**State management.** No global state library. Pages are server rendered; components keep local state, and one shared hook reads public settings from the server. The only browser storage in use is the chosen colour theme. Sessions are server-side cookies.
+
+**Responsiveness.** 29 media-query blocks across the style files, with width breakpoints that change grids and the header. A phone menu replaces the desktop navigation. A browser test checks that the header does not overflow. Touch targets have a 24-pixel floor.
+
+**Localization and right-to-left.** The page shell is set to Arabic and right-to-left. The interface is Arabic only today. The language switch lists 10 languages (Arabic, English, Urdu, Indonesian, Malay, Bengali, Turkish, Hindi, Simplified Chinese, French), but only Arabic can be chosen; the other 9 are shown as disabled and labelled as not yet available. English appears as short notes on a few pages (pricing, registration note, the recitation card and the privacy text). Embedded English words use direction markers so that mixed text displays correctly.
+
+### Backend inventory
+
+**API endpoints by area (40 route files, 56 method handlers).**
+
+| Area | Route files | Handlers | What it covers |
+|---|---|---|---|
+| Authentication | 8 | 9 | Register, sign in, sign out; two-step enrol, verify and recover; password reset request and confirm; email verification request and confirm |
+| Account and session | 2 | 5 | Own account (rename, change password, delete), current user |
+| Learner features | 6 | 8 | Next quiz question, answer, correction reports, user content (bookmarks, read marks), archive read, public settings |
+| Health | 1 | 1 | Public health check |
+| Admin | 23 | 33 | Users and export, requests for admin promotion, content list and items, import, review, corrections inbox, questions, editorial dashboard and export, visual queue, settings, audit and verify, KPIs, system status, usage events, engines, and 4 assistant routes (tools, proposals, confirm, reject) |
+
+**Backend modules (51 library files).** Authentication and sessions; password and token handling; two-step sign-in (TOTP and recovery codes); roles and permissions; step-up checks; the audit chain and denied-action audit; settings registry; rate limiting; request ids and response headers; error formatting; Arabic text search and digit handling; the quiz bank and points rule; learner KPIs; editorial report and labels; corrections; user administration, export and erase; admin requests; the system status reader; the usage-event recorder; the mail layer; the admin assistant (registry, proposals, run limits); the engines registry and bus; and the connector layer used by the host runtime.
+
+**Business logic worth naming.** One-time served quiz questions; a unique first-correct points rule; revision checks on content edits; second-admin approval for admin promotion; password re-check and written reason for sensitive user actions; hash-chained audit with the action in the same database batch; fail-closed feature switches; counts under 5 hidden in event reports.
+
+**Background jobs.** 1. When usage events are on, old event rows are deleted in batches of 500, at most 10 batches per run and at most once an hour, based on the retention setting.
+
+**Scheduled tasks.** 1. A daily backup job set up on the server. A second backup is taken before every deploy.
+
+**Notifications.** Email: the mail layer and the reset and verification flows are built; no provider is connected, so no email is sent (built, not yet enabled). SMS: none. Push: none. In-app: toasts and state messages, a session notice for staff, and the admin status page. There is no notification inbox yet (see Roadmap).
+
+**Files and media.** The site has no user upload. Content comes from three bundled data files (archive records, archive summaries, source topics). Media in the repository is two logo images and one favicon. The infographic library lists items by archive record. The build step checks that internal files do not reach the public bundle.
 
 ## Development Journey
 
@@ -181,13 +264,17 @@ flowchart LR
 
 **Releases.** Each release is built into its own folder from the server's copy of the code. The last three releases are kept. A symlink points to the live one. The database is never inside a release folder.
 
-**CI/CD.** On every pull request and on every push to main, the pipeline installs from the locked file, runs lint, the TypeScript check, the full test suite and a production build. Deployment is a deliberate, owner-run step: the release script builds, stops the service, takes a backup, applies pending migrations, switches the symlink, starts the service and checks health.
+**CI/CD.** One workflow with one job, run on every pull request and on every push to main (read-only permissions, 15-minute limit, older runs on the same pull request cancelled). Its steps, in order: install from the locked file, lint, the TypeScript check, the full test suite, and a production build. The release step is separate and manual. Deployment is a deliberate, owner-run step: the release script builds, stops the service, takes a backup, applies pending migrations, switches the symlink, starts the service and checks health.
 
 **Environments.** Local development and test run on the same runtime as production. There is one production environment; no separate staging machine exists yet (see Technical Risks).
 
 **Backups.** A daily backup job and a backup before every deploy. SQLite's online backup is used and files are compressed. Backups are kept for 14 days on the same machine. A documented restore procedure exists.
 
 **Rollback.** One command switches back to the previous release and re-checks health. If a new release fails its health check, the script restores the previous release on its own.
+
+**Security scanning.** None runs in CI today: no dependency scan, no secret scan, no image scan. A build-output check blocks internal files from the public bundle. Dependency age is limited by a seven-day minimum release-age rule in the package manager settings. Scans are in the Roadmap.
+
+**Logging.** Request ids on every response and in error bodies; the service log is kept by systemd, and the backup job writes its own log.
 
 **Monitoring.** A public health endpoint (returns "ok" or "degraded" and nothing more), an admin status page with build id and migration state, request ids on every response and log line. There is no external uptime monitor or alerting yet.
 
@@ -261,10 +348,8 @@ The platform is intentionally light on external services. The count of live outs
 
 | Measure | Count |
 |---|---|
-| Merged pull requests | 88 |
-| Commits | 364 |
-| Lines of code (source, tests, styles, scripts) | about 26,000 |
-| Tracked files | 433 |
+| Merged pull requests | 89 |
+| Commits | 366 |
 | Database migrations | 16 |
 | Database tables | 28 |
 | API route files | 40 |
@@ -281,8 +366,8 @@ This is a substantial build for its size. Most of the effort sits in the parts t
 
 | Fact | Value |
 |---|---|
-| Merged pull requests | 88 |
-| Commits | 364 |
+| Merged pull requests | 89 |
+| Commits | 366 |
 | Migrations | 16 |
 | Tables | 28 |
 | API route files | 40 |
