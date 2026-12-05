@@ -10,7 +10,7 @@ git branch -r --no-merged origin/main
 git rev-parse origin/main
 ```
 
-Expect: one branch, `origin/noor/fe-recite-along-c1`. Main is `152f55b469859a741f315798743381e9f0599658`.
+Expect: one branch, `origin/noor/fe-recite-along-c1`. Main is `2b4ec28...` (docs only) on top of `152f55b469859a741f315798743381e9f0599658`. Check with `git merge-base --is-ancestor 152f55b origin/main` (exit 0) and `git diff --stat 152f55b origin/main` (only `docs/closeout`).
 
 ## 2. On the server (NoorElelm, EC2)
 
@@ -20,10 +20,10 @@ cat /opt/noor-al-ilm/current/REVISION && systemctl is-active noor-al-ilm
 
 Expect: `152f55b469859a741f315798743381e9f0599658`, then `active`.
 
-Compare with main (run on the laptop after step 1; the two shas must be equal):
+Compare with main (run on the laptop after step 1). Live must be an ancestor of main, and the only difference must be docs:
 
 ```bash
-git rev-parse origin/main
+git diff --stat 152f55b469859a741f315798743381e9f0599658 origin/main
 ```
 
 Migration level on the server:
@@ -73,7 +73,7 @@ These are the CI steps in `.github/workflows/ci.yml` (Node 22). Run one at a tim
 
 ## 5. Redeploy
 
-Live equals main, so no deploy is needed. The newest sheet is `/home/ec2-user/projects/usam-ops-status/outputs/noor/DEPLOY_NOW_152f55b_part1.md`, `_part2.md`, `_part3.md`. It covers 7c10ec7 to 152f55b, which is already done. If main moves, a new sheet must be written for the new sha; no sheet covers anything after 152f55b.
+Live has all the code on main (main adds only docs), so no deploy is needed. The newest sheet is `/home/ec2-user/projects/usam-ops-status/outputs/noor/DEPLOY_NOW_152f55b_part1.md`, `_part2.md`, `_part3.md`. It covers 7c10ec7 to 152f55b, which is already done. If main moves, a new sheet must be written for the new sha; no sheet covers anything after 152f55b.
 
 To redeploy 152f55b anyway (same order as the sheet):
 
