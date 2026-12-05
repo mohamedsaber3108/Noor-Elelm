@@ -36,3 +36,9 @@ Live `152f55b`; main is `2b4ec28` (docs only on top of `152f55b`). Nothing here 
 | `origin/noor/fe-recite-along-c1` (`173c1dd`) | Unfinished. Waits for `@tilawa/core` 2.0.0 (2026-12-07 18:13 UTC). No PR. Not deleted. |
 
 Items: 24 rows in the table above (the Not merged table repeats one of them). Unmerged branches: 1.
+
+## Frozen work in flight (owner freeze)
+
+Open pull requests on GitHub (read with the API): none. Unmerged remote branches: 1.
+
+- `noor/fe-recite-along-c1` (`173c1dd`): Tilawa recite-along panel behind `RECITE_ALONG_ENABLED` (off). Built, no PR. Left: wait for `@tilawa/core` 2.0.0 to pass the 7-day package-age rule on 2026-12-07, then merge main in, pin exact versions, add the dynamic import, open a PR and run the 3 judges and a tester.
